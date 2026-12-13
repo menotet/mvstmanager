@@ -7,6 +7,7 @@ from .scanner import DL_NO, DL_YES
 # key, 見出し (None の values は項目から動的に集める)
 SECTIONS = [
     ("type", "種別", TYPES),
+    ("category", "カテゴリ", None),
     ("acquisition", "入手", ACQUISITIONS),
     ("status", "状態", STATUSES),
     ("dl", "導入", [DL_YES, DL_NO]),

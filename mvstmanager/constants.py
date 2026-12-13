@@ -19,14 +19,18 @@ TYPES = ["VST音源", "VSTエフェクト", "Sample"]
 # 旧データ・CSV の表記ゆれ → 現行の種別 (旧 "VST" は音源扱い)
 TYPE_ALIASES = {"vst": "VST音源", "vsti": "VST音源", "instrument": "VST音源", "音源": "VST音源",
                 "effect": "VSTエフェクト", "fx": "VSTエフェクト", "エフェクト": "VSTエフェクト"}
+# カテゴリは自由入力。入力欄の候補として使う
+CATEGORY_PRESETS = ["シンセ", "ドラム", "ピアノ/鍵盤", "ギター/ベース", "ボーカル", "EQ", "コンプ/ダイナミクス",
+                 "リバーブ/ディレイ", "ディストーション", "マスタリング", "ユーティリティ", "ループ", "ワンショット"]
 STATUSES = ["所有済み", "ウィッシュリスト"]
 ACQUISITIONS = ["購入", "期間限定無料", "無料"]
-FIELDS = ["name", "vendor", "site", "type", "acquisition", "status", "purchase_date", "url", "memo"]
+FIELDS = ["name", "vendor", "site", "type", "category", "acquisition", "status", "purchase_date", "url", "memo"]
 COLUMNS = [  # key, 見出し, 幅
     ("name", "名前", 220),
     ("vendor", "メーカー", 130),
     ("site", "管理サイト", 130),
     ("type", "種別", 110),
+    ("category", "カテゴリ", 110),
     ("acquisition", "入手", 100),
     ("status", "状態", 110),
     ("dl", "導入", 80),

@@ -14,7 +14,7 @@ class EditDialog(ctk.CTkToplevel):
     def __init__(self, master, item: dict | None, on_ok, autofetch: bool = False):
         super().__init__(master)
         self.title("項目を編集" if item and item.get("id") else "項目を追加")
-        self.geometry("480x620")
+        self.geometry("480x660")
         self.resizable(False, False)
         self.on_ok = on_ok
         self.item = item or {}
@@ -28,13 +28,16 @@ class EditDialog(ctk.CTkToplevel):
         self.type = ctk.CTkSegmentedButton(self, values=TYPES)
         self.type.set(self.item.get("type", TYPES[0]))
         self._row(3, "種別", self.type)
+        self.category = ctk.CTkComboBox(self, values=master.category_choices())
+        self.category.set(self.item.get("category", ""))
+        self._row(4, "カテゴリ", self.category)
         self.acq = ctk.CTkSegmentedButton(self, values=ACQUISITIONS)
         self.acq.set(self.item.get("acquisition", ACQUISITIONS[0]))
-        self._row(4, "入手", self.acq)
+        self._row(5, "入手", self.acq)
         self.status = ctk.CTkSegmentedButton(self, values=STATUSES)
         self.status.set(self.item.get("status", STATUSES[0]))
-        self._row(5, "状態", self.status)
-        self.date = self._entry(6, "購入日", "purchase_date", placeholder="YYYY-MM-DD")
+        self._row(6, "状態", self.status)
+        self.date = self._entry(7, "購入日", "purchase_date", placeholder="YYYY-MM-DD")
         url_row = ctk.CTkFrame(self, fg_color="transparent")
         url_row.grid_columnconfigure(0, weight=1)
         self.url = ctk.CTkEntry(url_row, placeholder_text="https://...")
@@ -44,13 +47,13 @@ class EditDialog(ctk.CTkToplevel):
         self.fetch_btn.grid(row=0, column=1, padx=(6, 0))
         self.fetch_msg = ctk.CTkLabel(url_row, text="", text_color="gray", anchor="w")
         self.fetch_msg.grid(row=1, column=0, columnspan=2, sticky="w")
-        self._row(7, "URL", url_row)
+        self._row(8, "URL", url_row)
         self.memo = ctk.CTkTextbox(self, height=130)
         self.memo.insert("1.0", self.item.get("memo", ""))
-        self._row(8, "メモ", self.memo)
+        self._row(9, "メモ", self.memo)
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.grid(row=9, column=0, columnspan=2, pady=16)
+        bar.grid(row=10, column=0, columnspan=2, pady=16)
         ctk.CTkButton(bar, text="保存", width=100, command=self.submit).pack(side="left", padx=6)
         ctk.CTkButton(bar, text="キャンセル", width=100, fg_color="gray40",
                       hover_color="gray30", command=self.destroy).pack(side="left", padx=6)
@@ -127,7 +130,8 @@ class EditDialog(ctk.CTkToplevel):
             return
         self.on_ok({
             "name": name, "vendor": self.vendor.get().strip(), "site": self.site.get().strip(),
-            "type": self.type.get(), "acquisition": self.acq.get(),
+            "type": self.type.get(), "category": self.category.get().strip(),
+            "acquisition": self.acq.get(),
             "status": self.status.get(), "purchase_date": date, "url": url,
             "memo": self.memo.get("1.0", "end").strip(),
         })

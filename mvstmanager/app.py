@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 import customtkinter as ctk
 
 from .bulk_dialog import BulkAddDialog
-from .constants import COLUMNS, STATUSES, TYPES
+from .constants import CATEGORY_PRESETS, COLUMNS, STATUSES, TYPES
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
@@ -55,7 +55,7 @@ class App(ctk.CTk):
         self.q = ctk.StringVar()
         self.q.trace_add("write", lambda *_: self.refresh())
         ctk.CTkEntry(bar, textvariable=self.q, width=260,
-                     placeholder_text="検索（名前・メーカー・サイト・メモ）").pack(side="left")
+                     placeholder_text="検索（名前・メーカー・サイト・カテゴリ・メモ）").pack(side="left")
         self.filter_btn = ctk.CTkButton(bar, text="フィルタ ▾", width=100, command=self.open_filter)
         self.filter_btn.pack(side="left", padx=(8, 0))
 
@@ -160,7 +160,7 @@ class App(ctk.CTk):
         for i in self.store.items:
             if any(self.cell(i, k) not in vals for k, vals in active.items()):
                 continue
-            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["memo"], i["type"])).lower():
+            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["category"], i["memo"], i["type"])).lower():
                 continue
             out.append(i)
         out.sort(key=lambda i: self.cell(i, self.sort_key).lower(), reverse=self.sort_rev)
@@ -196,10 +196,15 @@ class App(ctk.CTk):
     def add_item(self):
         EditDialog(self, None, self._add_done)
 
+    def category_choices(self) -> list[str]:
+        """入力欄の候補: 既定 + 登録済みカテゴリ"""
+        used = {i["category"] for i in self.store.items if i["category"]}
+        return CATEGORY_PRESETS + sorted(used - set(CATEGORY_PRESETS), key=str.lower)
+
     def bulk_add(self):
         # 選択中の項目があれば、そのサイト情報を初期値にする
         sel = self.selected()
-        defaults = {k: sel[k] for k in ("site", "url", "vendor", "type", "acquisition", "status")} if sel else None
+        defaults = {k: sel[k] for k in ("site", "url", "vendor", "type", "category", "acquisition", "status")} if sel else None
 
         def ok(rows) -> bool:
             n = self.store.add_many(rows)
