@@ -1,0 +1,247 @@
+"""メインウィンドウ"""
+import tkinter as tk
+import webbrowser
+from tkinter import filedialog, messagebox, ttk
+
+import customtkinter as ctk
+
+from .constants import COLUMNS, STATUSES, TYPES
+from .edit_dialog import EditDialog
+from .menubar import build_menubar
+from .scanner import install_state, scan_async
+from .settings import load_settings, save_settings
+from .settings_dialog import SettingsDialog
+from .store import Store
+
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.settings = load_settings()
+        ctk.set_appearance_mode(self.settings.get("theme", "system"))
+        ctk.set_default_color_theme("blue")
+        self.title("VST & Sample Manager")
+        self.geometry("1100x640")
+        self.minsize(820, 420)
+        self.store = Store()
+        self.sort_key, self.sort_rev = "name", False
+        self.scan_blob: str | None = None  # None = 未スキャン
+        self.scan_gen = 0
+
+        self.theme_var = build_menubar(self)
+        self._build_filters()
+        self._build_table()
+        self._build_footer()
+        self.refresh()
+        self.after(300, self.start_scan)
+
+    # ---------- UI ----------
+    def _build_filters(self):
+        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar.pack(fill="x", padx=12, pady=(10, 4))
+        self.q = ctk.StringVar()
+        self.q.trace_add("write", lambda *_: self.refresh())
+        ctk.CTkEntry(bar, textvariable=self.q, width=260,
+                     placeholder_text="検索（名前・メーカー・サイト・メモ）").pack(side="left")
+        self.f_type = ctk.CTkSegmentedButton(bar, values=["すべて"] + TYPES, command=lambda _: self.refresh())
+        self.f_type.set("すべて")
+        self.f_type.pack(side="left", padx=(12, 0))
+        self.f_status = ctk.CTkSegmentedButton(bar, values=["すべて"] + STATUSES, command=lambda _: self.refresh())
+        self.f_status.set("すべて")
+        self.f_status.pack(side="left", padx=(12, 0))
+
+    def _build_table(self):
+        wrap = ctk.CTkFrame(self, corner_radius=8)
+        wrap.pack(fill="both", expand=True, padx=16, pady=6)
+        self.style = ttk.Style()
+        self.style.theme_use("clam")
+        self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
+        for key, label, w in COLUMNS:
+            self.tree.heading(key, text=label, command=lambda k=key: self.sort_by(k))
+            self.tree.column(key, width=w, minwidth=50)
+        sb = ctk.CTkScrollbar(wrap, command=self.tree.yview)
+        self.tree.configure(yscrollcommand=sb.set)
+        self.tree.pack(side="left", fill="both", expand=True, padx=(6, 0), pady=6)
+        sb.pack(side="right", fill="y", padx=4, pady=6)
+        self.tree.bind("<Double-1>", lambda e: self.edit_item())
+        self.tree.bind("<Return>", lambda e: self.edit_item())
+        self.tree.bind("<Delete>", lambda e: self.delete_item())
+        self.bind("<Control-v>", self.on_paste)
+        self.apply_tree_theme()
+
+    def _build_footer(self):
+        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar.pack(fill="x", padx=16, pady=(6, 14))
+        ctk.CTkButton(bar, text="追加", width=80, command=self.add_item).pack(side="left")
+        ctk.CTkButton(bar, text="編集", width=80, command=self.edit_item).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="URLを開く", width=110, command=self.open_url).pack(side="left")
+        ctk.CTkButton(bar, text="削除", width=80, fg_color="#c0392b", hover_color="#962d22",
+                      command=self.delete_item).pack(side="left", padx=8)
+        self.count = ctk.CTkLabel(bar, text="")
+        self.count.pack(side="right")
+        self.scan_label = ctk.CTkLabel(bar, text="", text_color="gray")
+        self.scan_label.pack(side="right", padx=16)
+
+    # ---------- settings / theme ----------
+    def set_theme(self, mode):
+        """mode: system / light / dark"""
+        ctk.set_appearance_mode(mode)
+        self.settings["theme"] = mode
+        self.theme_var.set(mode)
+        save_settings(self.settings)
+        self.after(50, self.apply_tree_theme)
+
+    def open_settings(self):
+        SettingsDialog(self)
+
+    def apply_tree_theme(self):
+        dark = ctk.get_appearance_mode() == "Dark"
+        bg, fg, sel, head = ("#2b2b2b", "#e6e6e6", "#1f6aa5", "#3a3a3a") if dark else \
+                            ("#ffffff", "#1a1a1a", "#3b8ed0", "#e5e5e5")
+        s = self.style
+        s.configure("Treeview", background=bg, fieldbackground=bg, foreground=fg,
+                    rowheight=30, borderwidth=0, font=("Yu Gothic UI", 10))
+        s.map("Treeview", background=[("selected", sel)], foreground=[("selected", "#ffffff")])
+        s.configure("Treeview.Heading", background=head, foreground=fg, relief="flat",
+                    font=("Yu Gothic UI", 10, "bold"))
+        s.map("Treeview.Heading", background=[("active", head)])
+        self.tree.tag_configure("wish", foreground="#8a8a8a" if dark else "#777777")
+
+    # ---------- 導入済み判定 ----------
+    def start_scan(self):
+        paths = [p for p in self.settings.get("scan_paths", []) if p]
+        self.scan_gen += 1
+        gen = self.scan_gen
+        if not paths:
+            self.scan_blob = None
+            self.scan_label.configure(text="")
+            self.refresh()
+            return
+        self.scan_label.configure(text="スキャン中…")
+        scan_async(self, paths, lambda blob: self._on_scanned(gen, blob, len(paths)))
+
+    def _on_scanned(self, gen, blob, n_paths):
+        if gen != self.scan_gen:
+            return  # 新しいスキャンが始まっている
+        self.scan_blob = blob
+        self.scan_label.configure(text=f"{n_paths} フォルダをスキャン済み")
+        self.refresh()
+
+    def cell(self, item: dict, key: str) -> str:
+        if key == "dl":
+            return install_state(self.scan_blob, item["name"], item["vendor"])
+        return item[key]
+
+    # ---------- 一覧 ----------
+    def visible(self):
+        q = self.q.get().strip().lower()
+        t, st = self.f_type.get(), self.f_status.get()
+        out = []
+        for i in self.store.items:
+            if t != "すべて" and i["type"] != t:
+                continue
+            if st != "すべて" and i["status"] != st:
+                continue
+            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["memo"], i["type"])).lower():
+                continue
+            out.append(i)
+        out.sort(key=lambda i: self.cell(i, self.sort_key).lower(), reverse=self.sort_rev)
+        return out
+
+    def refresh(self):
+        self.tree.delete(*self.tree.get_children())
+        rows = self.visible()
+        for i in rows:
+            vals = [self.cell(i, k).replace("\n", " ") for k, _, _ in COLUMNS]
+            self.tree.insert("", "end", iid=i["id"], values=vals,
+                             tags=("wish",) if i["status"] == STATUSES[1] else ())
+        for key, label, _ in COLUMNS:
+            mark = (" ▼" if self.sort_rev else " ▲") if key == self.sort_key else ""
+            self.tree.heading(key, text=label + mark)
+        self.count.configure(text=f"{len(rows)} / {len(self.store.items)} 件")
+
+    def sort_by(self, key):
+        self.sort_rev = not self.sort_rev if key == self.sort_key else False
+        self.sort_key = key
+        self.refresh()
+
+    def selected(self):
+        sel = self.tree.selection()
+        return next((i for i in self.store.items if i["id"] == sel[0]), None) if sel else None
+
+    # ---------- 項目操作 ----------
+    def _add_done(self, d):
+        self.store.add(d)
+        self.commit()
+
+    def add_item(self):
+        EditDialog(self, None, self._add_done)
+
+    def on_paste(self, _event=None):
+        """一覧画面でURLを貼り付けたら、取得して確認・編集ダイアログを開く"""
+        if isinstance(self.focus_get(), (tk.Entry, tk.Text)):
+            return  # 検索欄などへの通常の貼り付けを妨げない
+        try:
+            text = self.clipboard_get().strip()
+        except tk.TclError:
+            return
+        url = text.splitlines()[0].strip() if text else ""
+        if not url.lower().startswith(("http://", "https://")):
+            return
+        EditDialog(self, {"url": url}, self._add_done, autofetch=True)
+
+    def edit_item(self):
+        item = self.selected()
+        if not item:
+            return
+
+        def ok(d):
+            item.update(d)
+            self.commit()
+        EditDialog(self, item, ok)
+
+    def delete_item(self):
+        item = self.selected()
+        if item and messagebox.askyesno("削除確認", f"「{item['name']}」を削除しますか？"):
+            self.store.items.remove(item)
+            self.commit()
+
+    def open_url(self):
+        item = self.selected()
+        if not item:
+            return
+        if item["url"]:
+            webbrowser.open(item["url"])
+        else:
+            messagebox.showinfo("URLなし", "この項目にはURLが登録されていません。")
+
+    def commit(self):
+        try:
+            self.store.save()
+        except OSError as e:
+            messagebox.showerror("保存エラー", str(e))
+        self.refresh()
+
+    # ---------- import / export ----------
+    def do_import(self):
+        p = filedialog.askopenfilename(filetypes=[("JSON/CSV", "*.json *.csv")])
+        if not p:
+            return
+        try:
+            n = self.store.import_file(p)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("エラー", str(e))
+            return
+        self.commit()
+        messagebox.showinfo("インポート", f"{n} 件追加しました（重複はスキップ）。")
+
+    def do_export(self, csv_mode):
+        ext = ".csv" if csv_mode else ".json"
+        p = filedialog.asksaveasfilename(defaultextension=ext, initialfile="audiocatalog",
+                                         filetypes=[(ext[1:].upper(), "*" + ext)])
+        if not p:
+            return
+        try:
+            (self.store.export_csv if csv_mode else self.store.export_json)(p)
+        except OSError as e:
+            messagebox.showerror("エラー", str(e))

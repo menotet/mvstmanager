@@ -1,0 +1,35 @@
+"""定数・保存先パス・列定義"""
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# データ(ユーザー領域)
+DATA_DIR = Path.home() / "Documents" / "AudioCatalog"
+DATA_FILE = DATA_DIR / "items.json"
+BACKUP_DIR = DATA_DIR / "backups"
+MAX_BACKUPS = 10
+
+# 設定(アプリ側)
+CONFIG_DIR = PROJECT_ROOT / "config"
+SETTINGS_FILE = CONFIG_DIR / "settings.json"
+LEGACY_SETTINGS_FILE = DATA_DIR / "settings.json"  # 旧保存先 (初回のみ移行)
+
+TYPES = ["VST音源", "VSTエフェクト", "Sample"]
+# 旧データ・CSV の表記ゆれ → 現行の種別 (旧 "VST" は音源扱い)
+TYPE_ALIASES = {"vst": "VST音源", "vsti": "VST音源", "instrument": "VST音源", "音源": "VST音源",
+                "effect": "VSTエフェクト", "fx": "VSTエフェクト", "エフェクト": "VSTエフェクト"}
+STATUSES = ["所有済み", "ウィッシュリスト"]
+ACQUISITIONS = ["購入", "期間限定無料", "無料"]
+FIELDS = ["name", "vendor", "site", "type", "acquisition", "status", "purchase_date", "url", "memo"]
+COLUMNS = [  # key, 見出し, 幅
+    ("name", "名前", 220),
+    ("vendor", "メーカー", 130),
+    ("site", "管理サイト", 130),
+    ("type", "種別", 110),
+    ("acquisition", "入手", 100),
+    ("status", "状態", 110),
+    ("dl", "導入", 80),
+    ("purchase_date", "購入日", 90),
+    ("url", "URL", 220),
+    ("memo", "メモ", 220),
+]
