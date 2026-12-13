@@ -1,6 +1,7 @@
 """VST & サンプル管理アプリ (仮実装) - customtkinter + JSON"""
 import csv
 import json
+import os
 import re
 import shutil
 import threading
@@ -20,32 +21,81 @@ DATA_FILE = DATA_DIR / "items.json"
 BACKUP_DIR = DATA_DIR / "backups"
 MAX_BACKUPS = 10
 
-TYPES = ["VST", "Sample"]
+TYPES = ["VST音源", "VSTエフェクト", "Sample"]
+# 旧データ・CSV の表記ゆれ → 現行の種別 (旧 "VST" は音源扱い)
+TYPE_ALIASES = {"vst": "VST音源", "vsti": "VST音源", "instrument": "VST音源", "音源": "VST音源",
+                "effect": "VSTエフェクト", "fx": "VSTエフェクト", "エフェクト": "VSTエフェクト"}
 STATUSES = ["所有済み", "ウィッシュリスト"]
-FIELDS = ["name", "vendor", "type", "status", "purchase_date", "url", "memo"]
+ACQUISITIONS = ["購入", "期間限定無料", "無料"]
+FIELDS = ["name", "vendor", "site", "type", "acquisition", "status", "purchase_date", "url", "memo"]
 COLUMNS = [  # key, 見出し, 幅
     ("name", "名前", 220),
-    ("vendor", "メーカー", 140),
-    ("type", "種別", 70),
+    ("vendor", "メーカー", 130),
+    ("site", "管理サイト", 130),
+    ("type", "種別", 110),
+    ("acquisition", "入手", 100),
     ("status", "状態", 110),
+    ("dl", "導入", 80),
     ("purchase_date", "購入日", 90),
     ("url", "URL", 220),
     ("memo", "メモ", 220),
 ]
 
 
-SETTINGS_FILE = DATA_DIR / "settings.json"
+CONFIG_DIR = Path(__file__).resolve().parent / "config"
+SETTINGS_FILE = CONFIG_DIR / "settings.json"
+LEGACY_SETTINGS_FILE = DATA_DIR / "settings.json"  # 旧保存先 (初回のみ移行)
+
+SCAN_MAX_DEPTH = 6
+SCAN_MAX_ENTRIES = 300_000
+# これらの拡張子のフォルダはプラグイン本体なので中には入らない
+SCAN_LEAF_DIR_SUFFIXES = {".vst3", ".vst", ".component", ".aaxplugin", ".app"}
+DL_YES, DL_NO = "✔ 導入済", "未導入"
+
+
+def norm_name(s: str) -> str:
+    """照合用に小文字化し、記号・空白を除去"""
+    return re.sub(r"[\W_]+", "", s.lower())
+
+
+def scan_folders(paths: list[str]) -> str:
+    """フォルダ配下のファイル/フォルダ名(拡張子除く)を正規化して改行区切りで返す"""
+    names: set[str] = set()
+    stack = [(Path(p), 0) for p in paths]
+    count = 0
+    while stack and count < SCAN_MAX_ENTRIES:
+        folder, depth = stack.pop()
+        try:
+            with os.scandir(folder) as it:
+                for e in it:
+                    count += 1
+                    stem, suffix = os.path.splitext(e.name)
+                    try:
+                        is_dir = e.is_dir(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    keep_ext = is_dir and suffix.lower() not in SCAN_LEAF_DIR_SUFFIXES
+                    n = norm_name(e.name if keep_ext else stem)
+                    if n:
+                        names.add(n)
+                    if is_dir and suffix.lower() not in SCAN_LEAF_DIR_SUFFIXES and depth < SCAN_MAX_DEPTH:
+                        stack.append((Path(e.path), depth + 1))
+        except OSError:
+            continue  # 権限なし・消えたフォルダ等はスキップ
+    return "\n".join(names)
 
 
 def load_settings() -> dict:
-    try:
-        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+    for f in (SETTINGS_FILE, LEGACY_SETTINGS_FILE):
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {}
 
 
 def save_settings(d: dict):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     SETTINGS_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -101,9 +151,9 @@ def fetch_page_info(url: str) -> dict:
     p.feed(html)
     clean = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
     name = clean(p.meta.get("og:title") or p.title)
-    vendor = clean(p.meta.get("og:site_name") or p.meta.get("application-name") or "")
+    site = clean(p.meta.get("og:site_name") or p.meta.get("application-name") or "")
     memo = clean(p.meta.get("og:description") or p.meta.get("description") or "")
-    return {"name": name, "vendor": vendor, "memo": memo}
+    return {"name": name, "site": site, "memo": memo}
 
 
 class Store:
@@ -133,10 +183,13 @@ class Store:
     def normalize(i: dict) -> dict:
         d = {k: str(i.get(k, "") or "") for k in FIELDS}
         d["id"] = i.get("id") or uuid.uuid4().hex
+        d["type"] = TYPE_ALIASES.get(d["type"].strip().lower(), d["type"])
         if d["type"] not in TYPES:
-            d["type"] = "VST"
+            d["type"] = TYPES[0]
         if d["status"] not in STATUSES:
             d["status"] = STATUSES[0]
+        if d["acquisition"] not in ACQUISITIONS:
+            d["acquisition"] = ACQUISITIONS[0]
         return d
 
     def save(self):
@@ -192,7 +245,7 @@ class EditDialog(ctk.CTkToplevel):
     def __init__(self, master, item: dict | None, on_ok, autofetch: bool = False):
         super().__init__(master)
         self.title("項目を編集" if item and item.get("id") else "項目を追加")
-        self.geometry("460x520")
+        self.geometry("480x620")
         self.resizable(False, False)
         self.on_ok = on_ok
         self.item = item or {}
@@ -202,13 +255,17 @@ class EditDialog(ctk.CTkToplevel):
         self.grid_columnconfigure(1, weight=1)
         self.name = self._entry(0, "名前 *", "name")
         self.vendor = self._entry(1, "メーカー", "vendor")
+        self.site = self._entry(2, "管理サイト", "site", placeholder="例: Plugin Boutique / Splice")
         self.type = ctk.CTkSegmentedButton(self, values=TYPES)
-        self.type.set(self.item.get("type", "VST"))
-        self._row(2, "種別", self.type)
+        self.type.set(self.item.get("type", TYPES[0]))
+        self._row(3, "種別", self.type)
+        self.acq = ctk.CTkSegmentedButton(self, values=ACQUISITIONS)
+        self.acq.set(self.item.get("acquisition", ACQUISITIONS[0]))
+        self._row(4, "入手", self.acq)
         self.status = ctk.CTkSegmentedButton(self, values=STATUSES)
         self.status.set(self.item.get("status", STATUSES[0]))
-        self._row(3, "状態", self.status)
-        self.date = self._entry(4, "購入日", "purchase_date", placeholder="YYYY-MM-DD")
+        self._row(5, "状態", self.status)
+        self.date = self._entry(6, "購入日", "purchase_date", placeholder="YYYY-MM-DD")
         url_row = ctk.CTkFrame(self, fg_color="transparent")
         url_row.grid_columnconfigure(0, weight=1)
         self.url = ctk.CTkEntry(url_row, placeholder_text="https://...")
@@ -218,13 +275,13 @@ class EditDialog(ctk.CTkToplevel):
         self.fetch_btn.grid(row=0, column=1, padx=(6, 0))
         self.fetch_msg = ctk.CTkLabel(url_row, text="", text_color="gray", anchor="w")
         self.fetch_msg.grid(row=1, column=0, columnspan=2, sticky="w")
-        self._row(5, "URL", url_row)
+        self._row(7, "URL", url_row)
         self.memo = ctk.CTkTextbox(self, height=130)
         self.memo.insert("1.0", self.item.get("memo", ""))
-        self._row(6, "メモ", self.memo)
+        self._row(8, "メモ", self.memo)
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.grid(row=7, column=0, columnspan=2, pady=16)
+        bar.grid(row=9, column=0, columnspan=2, pady=16)
         ctk.CTkButton(bar, text="保存", width=100, command=self.submit).pack(side="left", padx=6)
         ctk.CTkButton(bar, text="キャンセル", width=100, fg_color="gray40",
                       hover_color="gray30", command=self.destroy).pack(side="left", padx=6)
@@ -273,7 +330,7 @@ class EditDialog(ctk.CTkToplevel):
             return
         filled = []
         # 入力済みの欄は上書きしない
-        for key, widget in (("name", self.name), ("vendor", self.vendor)):
+        for key, widget in (("name", self.name), ("site", self.site)):
             if info[key] and not widget.get().strip():
                 widget.insert(0, info[key])
                 filled.append(key)
@@ -300,7 +357,8 @@ class EditDialog(ctk.CTkToplevel):
             messagebox.showwarning("入力エラー", "URLは http:// または https:// で始めてください。", parent=self)
             return
         self.on_ok({
-            "name": name, "vendor": self.vendor.get().strip(), "type": self.type.get(),
+            "name": name, "vendor": self.vendor.get().strip(), "site": self.site.get().strip(),
+            "type": self.type.get(), "acquisition": self.acq.get(),
             "status": self.status.get(), "purchase_date": date, "url": url,
             "memo": self.memo.get("1.0", "end").strip(),
         })
@@ -318,11 +376,14 @@ class App(ctk.CTk):
         self.minsize(820, 420)
         self.store = Store()
         self.sort_key, self.sort_rev = "name", False
+        self.scan_blob: str | None = None  # None = 未スキャン
+        self.scan_gen = 0
 
         self._build_toolbar()
         self._build_table()
         self._build_footer()
         self.refresh()
+        self.after(300, self.start_scan)
 
     # ---------- UI ----------
     def _build_toolbar(self):
@@ -346,7 +407,7 @@ class App(ctk.CTk):
         self.q = ctk.StringVar()
         self.q.trace_add("write", lambda *_: self.refresh())
         ctk.CTkEntry(bar, textvariable=self.q, width=260,
-                     placeholder_text="🔍 名前・メーカー・メモで検索").pack(side="left")
+                     placeholder_text="🔍 名前・メーカー・サイト・メモで検索").pack(side="left")
         self.f_type = ctk.CTkSegmentedButton(bar, values=["すべて"] + TYPES, command=lambda _: self.refresh())
         self.f_type.set("すべて")
         self.f_type.pack(side="left", padx=(12, 0))
@@ -383,6 +444,8 @@ class App(ctk.CTk):
                       command=self.delete_item).pack(side="left", padx=8)
         self.count = ctk.CTkLabel(bar, text="")
         self.count.pack(side="right")
+        self.scan_label = ctk.CTkLabel(bar, text="", text_color="gray")
+        self.scan_label.pack(side="right", padx=16)
 
     # ---------- settings / theme ----------
     def set_theme(self, mode):
@@ -395,7 +458,7 @@ class App(ctk.CTk):
     def open_settings(self):
         dlg = ctk.CTkToplevel(self)
         dlg.title("設定")
-        dlg.geometry("380x230")
+        dlg.geometry("480x460")
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.after(100, dlg.grab_set)
@@ -410,8 +473,52 @@ class App(ctk.CTk):
                       command=lambda: __import__("os").startfile(DATA_DIR)).grid(row=1, column=1, padx=16, sticky="e")
         ctk.CTkLabel(dlg, text=str(DATA_DIR), text_color="gray", wraplength=340,
                      justify="left").grid(row=2, column=0, columnspan=2, padx=16, sticky="w")
+
+        # --- 導入済みスキャン対象フォルダ ---
+        dlg.grid_columnconfigure(0, weight=1)
+        dlg.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(dlg, text="導入済み判定のスキャン対象フォルダ").grid(
+            row=3, column=0, columnspan=2, padx=16, pady=(16, 4), sticky="w")
+        pf = ctk.CTkFrame(dlg)
+        pf.grid(row=4, column=0, columnspan=2, padx=16, sticky="ew")
+        pf.grid_columnconfigure(0, weight=1)
+
+        def render():
+            for w in pf.winfo_children():
+                w.destroy()
+            paths = self.settings.get("scan_paths", [])
+            if not paths:
+                ctk.CTkLabel(pf, text="未設定（VST3フォルダやサンプルフォルダを追加）",
+                             text_color="gray").grid(row=0, column=0, padx=8, pady=8, sticky="w")
+            for r, p in enumerate(paths):
+                ctk.CTkLabel(pf, text=p, anchor="w", wraplength=360, justify="left").grid(
+                    row=r, column=0, padx=8, pady=2, sticky="w")
+                ctk.CTkButton(pf, text="✕", width=28, fg_color="gray40", hover_color="#962d22",
+                              command=lambda p=p: change(remove=p)).grid(row=r, column=1, padx=4, pady=2)
+
+        def change(add=None, remove=None):
+            paths = list(self.settings.get("scan_paths", []))
+            if add and add not in paths:
+                paths.append(add)
+            if remove in paths:
+                paths.remove(remove)
+            self.settings["scan_paths"] = paths
+            save_settings(self.settings)
+            render()
+            self.start_scan()
+
+        def add_folder():
+            d = filedialog.askdirectory(parent=dlg)
+            if d:
+                change(add=str(Path(d)))
+
+        bf = ctk.CTkFrame(dlg, fg_color="transparent")
+        bf.grid(row=5, column=0, columnspan=2, padx=16, pady=8, sticky="w")
+        ctk.CTkButton(bf, text="＋ フォルダ追加", width=120, command=add_folder).pack(side="left")
+        ctk.CTkButton(bf, text="再スキャン", width=100, command=self.start_scan).pack(side="left", padx=8)
+        render()
         ctk.CTkButton(dlg, text="閉じる", width=90, command=dlg.destroy).grid(
-            row=3, column=0, columnspan=2, pady=20)
+            row=6, column=0, columnspan=2, pady=16)
 
     def apply_tree_theme(self):
         dark = ctk.get_appearance_mode() == "Dark"
@@ -426,6 +533,46 @@ class App(ctk.CTk):
         s.map("Treeview.Heading", background=[("active", head)])
         self.tree.tag_configure("wish", foreground="#8a8a8a" if dark else "#777777")
 
+    # ---------- 導入済み判定 ----------
+    def start_scan(self):
+        paths = [p for p in self.settings.get("scan_paths", []) if p]
+        self.scan_gen += 1
+        gen = self.scan_gen
+        if not paths:
+            self.scan_blob = None
+            self.scan_label.configure(text="")
+            self.refresh()
+            return
+        self.scan_label.configure(text="スキャン中…")
+
+        def work():
+            blob = scan_folders(paths)
+            try:
+                self.after(0, lambda: self._on_scanned(gen, blob, len(paths)))
+            except (tk.TclError, RuntimeError):
+                pass  # 終了済み
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_scanned(self, gen, blob, n_paths):
+        if gen != self.scan_gen:
+            return  # 新しいスキャンが始まっている
+        self.scan_blob = blob
+        self.scan_label.configure(text=f"{n_paths} フォルダをスキャン済み")
+        self.refresh()
+
+    def dl_state(self, item: dict) -> str:
+        if self.scan_blob is None:
+            return ""
+        name, vendor = norm_name(item["name"]), norm_name(item["vendor"])
+        cands = {name}
+        if vendor and name.startswith(vendor):
+            cands.add(name[len(vendor):])  # 「メーカー名＋製品名」→ 製品名だけでも照合
+        return DL_YES if any(len(c) >= 3 and c in self.scan_blob for c in cands) else DL_NO
+
+    def cell(self, item: dict, key: str) -> str:
+        return self.dl_state(item) if key == "dl" else item[key]
+
     # ---------- data ops ----------
     def visible(self):
         q = self.q.get().strip().lower()
@@ -436,17 +583,17 @@ class App(ctk.CTk):
                 continue
             if st != "すべて" and i["status"] != st:
                 continue
-            if q and q not in " ".join((i["name"], i["vendor"], i["memo"], i["type"])).lower():
+            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["memo"], i["type"])).lower():
                 continue
             out.append(i)
-        out.sort(key=lambda i: i[self.sort_key].lower(), reverse=self.sort_rev)
+        out.sort(key=lambda i: self.cell(i, self.sort_key).lower(), reverse=self.sort_rev)
         return out
 
     def refresh(self):
         self.tree.delete(*self.tree.get_children())
         rows = self.visible()
         for i in rows:
-            vals = [i[k].replace("\n", " ") for k, _, _ in COLUMNS]
+            vals = [self.cell(i, k).replace("\n", " ") for k, _, _ in COLUMNS]
             self.tree.insert("", "end", iid=i["id"], values=vals,
                              tags=("wish",) if i["status"] == STATUSES[1] else ())
         for key, label, _ in COLUMNS:
