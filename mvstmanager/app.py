@@ -7,6 +7,7 @@ import customtkinter as ctk
 
 from .constants import COLUMNS, STATUSES, TYPES
 from .edit_dialog import EditDialog
+from .filter_popup import SECTIONS, FilterPopup
 from .menubar import build_menubar
 from .scanner import install_state, scan_async
 from .settings import load_settings, save_settings
@@ -27,6 +28,9 @@ class App(ctk.CTk):
         self.sort_key, self.sort_rev = "name", False
         self.scan_blob: str | None = None  # None = 未スキャン
         self.scan_gen = 0
+        # 項目ごとのフィルタ: 空集合 = 絞り込みなし
+        self.filters: dict[str, set[str]] = {key: set() for key, _, _ in SECTIONS}
+        self._filter_win = None
 
         self.theme_var = build_menubar(self)
         self._build_filters()
@@ -43,12 +47,18 @@ class App(ctk.CTk):
         self.q.trace_add("write", lambda *_: self.refresh())
         ctk.CTkEntry(bar, textvariable=self.q, width=260,
                      placeholder_text="検索（名前・メーカー・サイト・メモ）").pack(side="left")
-        self.f_type = ctk.CTkSegmentedButton(bar, values=["すべて"] + TYPES, command=lambda _: self.refresh())
-        self.f_type.set("すべて")
-        self.f_type.pack(side="left", padx=(12, 0))
-        self.f_status = ctk.CTkSegmentedButton(bar, values=["すべて"] + STATUSES, command=lambda _: self.refresh())
-        self.f_status.set("すべて")
-        self.f_status.pack(side="left", padx=(12, 0))
+        self.filter_btn = ctk.CTkButton(bar, text="フィルタ ▾", width=100, command=self.open_filter)
+        self.filter_btn.pack(side="left", padx=(8, 0))
+
+    def open_filter(self):
+        if self._filter_win is not None and self._filter_win.winfo_exists():
+            self._filter_win.destroy()
+            return
+        self._filter_win = FilterPopup(self, self.filter_btn, self.refresh)
+
+    def _update_filter_label(self):
+        n = sum(len(s) for s in self.filters.values())
+        self.filter_btn.configure(text=f"フィルタ ({n}) ▾" if n else "フィルタ ▾")
 
     def _build_table(self):
         wrap = ctk.CTkFrame(self, corner_radius=8)
@@ -135,12 +145,10 @@ class App(ctk.CTk):
     # ---------- 一覧 ----------
     def visible(self):
         q = self.q.get().strip().lower()
-        t, st = self.f_type.get(), self.f_status.get()
+        active = {k: v for k, v in self.filters.items() if v and not (k == "dl" and self.scan_blob is None)}
         out = []
         for i in self.store.items:
-            if t != "すべて" and i["type"] != t:
-                continue
-            if st != "すべて" and i["status"] != st:
+            if any(self.cell(i, k) not in vals for k, vals in active.items()):
                 continue
             if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["memo"], i["type"])).lower():
                 continue
@@ -159,6 +167,7 @@ class App(ctk.CTk):
             mark = (" ▼" if self.sort_rev else " ▲") if key == self.sort_key else ""
             self.tree.heading(key, text=label + mark)
         self.count.configure(text=f"{len(rows)} / {len(self.store.items)} 件")
+        self._update_filter_label()
 
     def sort_by(self, key):
         self.sort_rev = not self.sort_rev if key == self.sort_key else False
