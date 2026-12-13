@@ -1,6 +1,6 @@
 """使用許諾契約の本文"""
 
-EULA_TEXT = """\
+EULA_TEXT_JA = """\
 VST & Sample Manager 使用許諾契約書（仮）
 
 本ソフトウェア「VST & Sample Manager」（以下「本ソフト」）をご利用になる前に、以下の内容をお読みください。「同意する」を選択した場合、本契約に同意したものとみなします。同意いただけない場合は、本ソフトを使用できません。
@@ -28,3 +28,37 @@ VST & Sample Manager 使用許諾契約書（仮）
 
 ※ 本書は仮のものです。公開・配布の前に内容を確認・修正してください。
 """
+
+EULA_TEXT_EN = """\
+VST & Sample Manager License Agreement (Draft)
+
+Please read the following before using "VST & Sample Manager" (the "Software"). By selecting "I agree" you accept this agreement. If you do not agree, you may not use the Software.
+
+Article 1 (Purpose)
+The Software is a tool for recording and managing, on your own, information about the VST plugins and audio samples you own or have purchased, together with their download and vendor URLs.
+
+Article 2 (What the Software does not do)
+The Software does not install plugins or samples on your behalf, activate licenses, or download or distribute files. You are responsible for doing these yourself in accordance with the terms of each vendor or seller.
+
+Article 3 (Handling of data)
+1. The data you register is stored only on your own computer (Documents/AudioCatalog). It is never sent to the developer or any third party.
+2. The Software accesses the website at a URL you specify only when you use the "Fetch from URL" feature.
+3. Confidential information such as serial numbers and passwords is not encrypted. If you choose to record such information, enter it in the notes field at your own responsibility.
+4. The Software provides data backups, but does not guarantee that your data will be preserved. Please also keep your own backups, for example by exporting your data.
+
+Article 4 (Third-party rights)
+You are responsible for ensuring that the information you register and your use of the Software comply with the terms of each vendor or seller and with applicable laws.
+
+Article 5 (Disclaimer)
+The Software is provided "as is" without warranty of any kind, including accuracy, fitness for a particular purpose, or freedom from data loss or corruption. The developer is not liable for any damages arising from the use of, or inability to use, the Software.
+
+Article 6 (Changes)
+This agreement may be changed without notice. If it is changed, you may be asked to agree again.
+
+* This is a draft. Please review and revise it before any public release.
+"""
+
+
+def get_eula_text() -> str:
+    from .i18n import get_lang
+    return EULA_TEXT_JA if get_lang() == "ja" else EULA_TEXT_EN

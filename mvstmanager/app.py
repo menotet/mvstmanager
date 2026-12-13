@@ -6,10 +6,12 @@ from tkinter import filedialog, messagebox, ttk
 import customtkinter as ctk
 
 from .bulk_dialog import BulkAddDialog
-from .constants import CATEGORY_PRESETS, COLUMNS, GENRE_PRESETS, STATUSES, TYPES
+from .constants import (CATEGORY_PRESETS, CATEGORY_PRESETS_EN, COLUMNS, GENRE_PRESETS, GENRE_PRESETS_EN,
+                        STATUSES)
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
+from .i18n import detect_lang, get_lang, set_lang, t, tv
 from .menubar import build_menubar
 from .scanner import install_state, scan_async
 from .settings import load_settings, save_settings
@@ -21,6 +23,7 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.settings = load_settings()
+        set_lang(self.settings.get("lang") or detect_lang())
         ctk.set_appearance_mode(self.settings.get("theme", "system"))
         ctk.set_default_color_theme("blue")
         self.title("VST & Sample Manager")
@@ -34,12 +37,29 @@ class App(ctk.CTk):
         self.filters: dict[str, set[str]] = {key: set() for key, _, _ in SECTIONS}
         self._filter_win = None
 
-        self.theme_var = build_menubar(self)
+        self._build_ui()
+        self.after(100, self._eula_gate)
+
+    def _build_ui(self):
+        self.theme_var, self.lang_var = build_menubar(self)
         self._build_filters()
         self._build_table()
         self._build_footer()
         self.refresh()
-        self.after(100, self._eula_gate)
+
+    def set_language(self, lang: str):
+        """表示言語を切り替え、画面を作り直す"""
+        set_lang(lang)
+        self.settings["lang"] = lang
+        save_settings(self.settings)
+        if self._filter_win is not None and self._filter_win.winfo_exists():
+            self._filter_win.destroy()
+        q = self.q.get()
+        for w in self.winfo_children():
+            if not isinstance(w, ctk.CTkToplevel):
+                w.destroy()
+        self._build_ui()
+        self.q.set(q)
 
     def _eula_gate(self):
         """初回起動時は使用許諾を表示。同意しなければ終了。"""
@@ -55,8 +75,8 @@ class App(ctk.CTk):
         self.q = ctk.StringVar()
         self.q.trace_add("write", lambda *_: self.refresh())
         ctk.CTkEntry(bar, textvariable=self.q, width=260,
-                     placeholder_text="検索（名前・メーカー・サイト・カテゴリ・ジャンル・メモ）").pack(side="left")
-        self.filter_btn = ctk.CTkButton(bar, text="フィルタ ▾", width=100, command=self.open_filter)
+                     placeholder_text=t("search_ph")).pack(side="left")
+        self.filter_btn = ctk.CTkButton(bar, text=t("filter") + " ▾", width=100, command=self.open_filter)
         self.filter_btn.pack(side="left", padx=(8, 0))
 
     def open_filter(self):
@@ -67,7 +87,7 @@ class App(ctk.CTk):
 
     def _update_filter_label(self):
         n = sum(len(s) for s in self.filters.values())
-        self.filter_btn.configure(text=f"フィルタ ({n}) ▾" if n else "フィルタ ▾")
+        self.filter_btn.configure(text=f"{t('filter')} ({n}) ▾" if n else f"{t('filter')} ▾")
 
     def _build_table(self):
         wrap = ctk.CTkFrame(self, corner_radius=8)
@@ -75,8 +95,8 @@ class App(ctk.CTk):
         self.style = ttk.Style()
         self.style.theme_use("clam")
         self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
-        for key, label, w in COLUMNS:
-            self.tree.heading(key, text=label, command=lambda k=key: self.sort_by(k))
+        for key, w in COLUMNS:
+            self.tree.heading(key, text=t(f"col.{key}"), command=lambda k=key: self.sort_by(k))
             self.tree.column(key, width=w, minwidth=50)
         sb = ctk.CTkScrollbar(wrap, command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
@@ -91,11 +111,11 @@ class App(ctk.CTk):
     def _build_footer(self):
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(fill="x", padx=16, pady=(6, 14))
-        ctk.CTkButton(bar, text="追加", width=80, command=self.add_item).pack(side="left")
-        ctk.CTkButton(bar, text="一括追加", width=90, command=self.bulk_add).pack(side="left", padx=(8, 0))
-        ctk.CTkButton(bar, text="編集", width=80, command=self.edit_item).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="URLを開く", width=110, command=self.open_url).pack(side="left")
-        ctk.CTkButton(bar, text="削除", width=80, fg_color="#c0392b", hover_color="#962d22",
+        ctk.CTkButton(bar, text=t("btn.add"), width=80, command=self.add_item).pack(side="left")
+        ctk.CTkButton(bar, text=t("btn.bulk_add"), width=100, command=self.bulk_add).pack(side="left", padx=(8, 0))
+        ctk.CTkButton(bar, text=t("btn.edit"), width=80, command=self.edit_item).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text=t("btn.open_url"), width=110, command=self.open_url).pack(side="left")
+        ctk.CTkButton(bar, text=t("btn.delete"), width=80, fg_color="#c0392b", hover_color="#962d22",
                       command=self.delete_item).pack(side="left", padx=8)
         self.count = ctk.CTkLabel(bar, text="")
         self.count.pack(side="right")
@@ -137,14 +157,14 @@ class App(ctk.CTk):
             self.scan_label.configure(text="")
             self.refresh()
             return
-        self.scan_label.configure(text="スキャン中…")
+        self.scan_label.configure(text=t("scanning"))
         scan_async(self, paths, lambda blob: self._on_scanned(gen, blob, len(paths)))
 
     def _on_scanned(self, gen, blob, n_paths):
         if gen != self.scan_gen:
             return  # 新しいスキャンが始まっている
         self.scan_blob = blob
-        self.scan_label.configure(text=f"{n_paths} フォルダをスキャン済み")
+        self.scan_label.configure(text=t("scanned", n=n_paths))
         self.refresh()
 
     def cell(self, item: dict, key: str) -> str:
@@ -170,13 +190,13 @@ class App(ctk.CTk):
         self.tree.delete(*self.tree.get_children())
         rows = self.visible()
         for i in rows:
-            vals = [self.cell(i, k).replace("\n", " ") for k, _, _ in COLUMNS]
+            vals = [tv(self.cell(i, k)).replace("\n", " ") for k, _ in COLUMNS]
             self.tree.insert("", "end", iid=i["id"], values=vals,
                              tags=("wish",) if i["status"] == STATUSES[1] else ())
-        for key, label, _ in COLUMNS:
+        for key, _ in COLUMNS:
             mark = (" ▼" if self.sort_rev else " ▲") if key == self.sort_key else ""
-            self.tree.heading(key, text=label + mark)
-        self.count.configure(text=f"{len(rows)} / {len(self.store.items)} 件")
+            self.tree.heading(key, text=t(f"col.{key}") + mark)
+        self.count.configure(text=t("count", n=len(rows), total=len(self.store.items)))
         self._update_filter_label()
 
     def sort_by(self, key):
@@ -198,12 +218,14 @@ class App(ctk.CTk):
 
     def genre_choices(self) -> list[str]:
         used = {i["genre"] for i in self.store.items if i["genre"]}
-        return GENRE_PRESETS + sorted(used - set(GENRE_PRESETS), key=str.lower)
+        base = GENRE_PRESETS if get_lang() == "ja" else GENRE_PRESETS_EN
+        return base + sorted(used - set(GENRE_PRESETS) - set(GENRE_PRESETS_EN) - set(base), key=str.lower)
 
     def category_choices(self) -> list[str]:
         """入力欄の候補: 既定 + 登録済みカテゴリ"""
         used = {i["category"] for i in self.store.items if i["category"]}
-        return CATEGORY_PRESETS + sorted(used - set(CATEGORY_PRESETS), key=str.lower)
+        base = CATEGORY_PRESETS if get_lang() == "ja" else CATEGORY_PRESETS_EN
+        return base + sorted(used - set(CATEGORY_PRESETS) - set(CATEGORY_PRESETS_EN), key=str.lower)
 
     def bulk_add(self):
         # 選択中の項目があれば、そのサイト情報を初期値にする
@@ -213,7 +235,7 @@ class App(ctk.CTk):
         def ok(rows) -> bool:
             n = self.store.add_many(rows)
             self.commit()
-            messagebox.showinfo("一括追加", f"{n} 件追加しました（重複 {len(rows) - n} 件はスキップ）。")
+            messagebox.showinfo(t("bulk.title"), t("bulk.done", n=n, dup=len(rows) - n))
             return True
         BulkAddDialog(self, ok, defaults)
 
@@ -242,7 +264,7 @@ class App(ctk.CTk):
 
     def delete_item(self):
         item = self.selected()
-        if item and messagebox.askyesno("削除確認", f"「{item['name']}」を削除しますか？"):
+        if item and messagebox.askyesno(t("delete.title"), t("delete.msg", name=item["name"])):
             self.store.items.remove(item)
             self.commit()
 
@@ -253,13 +275,13 @@ class App(ctk.CTk):
         if item["url"]:
             webbrowser.open(item["url"])
         else:
-            messagebox.showinfo("URLなし", "この項目にはURLが登録されていません。")
+            messagebox.showinfo(t("nourl.title"), t("nourl.msg"))
 
     def commit(self):
         try:
             self.store.save()
         except OSError as e:
-            messagebox.showerror("保存エラー", str(e))
+            messagebox.showerror(t("err.save"), str(e))
         self.refresh()
 
     # ---------- import / export ----------
@@ -270,10 +292,10 @@ class App(ctk.CTk):
         try:
             n = self.store.import_file(p)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror("エラー", str(e))
+            messagebox.showerror(t("err.generic"), str(e))
             return
         self.commit()
-        messagebox.showinfo("インポート", f"{n} 件追加しました（重複はスキップ）。")
+        messagebox.showinfo(t("import.title"), t("import.done", n=n))
 
     def do_export(self, csv_mode):
         ext = ".csv" if csv_mode else ".json"
@@ -284,4 +306,4 @@ class App(ctk.CTk):
         try:
             (self.store.export_csv if csv_mode else self.store.export_json)(p)
         except OSError as e:
-            messagebox.showerror("エラー", str(e))
+            messagebox.showerror(t("err.generic"), str(e))

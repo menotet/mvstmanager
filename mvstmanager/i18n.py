@@ -1,0 +1,141 @@
+"""表示言語の切替 (日本語 / English)
+
+保存データの値(種別・状態など)は日本語の表記を正本とし、表示時だけ tv() で訳す。
+"""
+import ctypes
+
+LANGS = {"ja": "日本語", "en": "English"}
+_lang = "ja"
+
+# 保存される正本の値 → 英語表示
+VALUES_EN = {
+    "VST音源": "VST Instrument", "VSTエフェクト": "VST Effect", "Sample": "Sample",
+    "所有済み": "Owned", "ウィッシュリスト": "Wishlist",
+    "購入": "Purchased", "期間限定無料": "Limited-time free", "無料": "Free",
+    "✔ 導入済": "✔ Installed", "未導入": "Not installed",
+}
+
+# key: (日本語, English)
+_S = {
+    # --- 列 ---
+    "col.name": ("名前", "Name"), "col.vendor": ("メーカー", "Vendor"), "col.site": ("管理サイト", "Site"),
+    "col.type": ("種別", "Type"), "col.category": ("カテゴリ", "Category"), "col.genre": ("音楽ジャンル", "Genre"),
+    "col.acquisition": ("入手", "Acquired"), "col.status": ("状態", "Status"), "col.dl": ("導入", "Installed"),
+    "col.purchase_date": ("購入日", "Purchased on"), "col.url": ("URL", "URL"), "col.memo": ("メモ", "Notes"),
+    # --- メニュー ---
+    "menu.file": ("ファイル", "File"), "menu.edit": ("編集", "Edit"), "menu.settings": ("設定", "Settings"),
+    "menu.import": ("インポート...", "Import..."),
+    "menu.export_json": ("JSON でエクスポート...", "Export as JSON..."),
+    "menu.export_csv": ("CSV でエクスポート...", "Export as CSV..."),
+    "menu.quit": ("終了", "Exit"),
+    "menu.add": ("追加", "Add"), "menu.bulk_add": ("管理サイトから一括追加...", "Bulk add from a site..."),
+    "menu.edit_item": ("編集", "Edit"), "menu.open_url": ("URLを開く", "Open URL"), "menu.delete": ("削除", "Delete"),
+    "menu.theme": ("テーマ", "Theme"), "menu.language": ("言語 / Language", "Language / 言語"),
+    "menu.prefs": ("環境設定...", "Preferences..."),
+    "theme.system": ("システム", "System"), "theme.light": ("ライト", "Light"), "theme.dark": ("ダーク", "Dark"),
+    # --- メイン画面 ---
+    "search_ph": ("検索（名前・メーカー・サイト・カテゴリ・ジャンル・メモ）",
+                  "Search (name, vendor, site, category, genre, notes)"),
+    "filter": ("フィルタ", "Filter"),
+    "btn.add": ("追加", "Add"), "btn.bulk_add": ("一括追加", "Bulk add"), "btn.edit": ("編集", "Edit"),
+    "btn.open_url": ("URLを開く", "Open URL"), "btn.delete": ("削除", "Delete"),
+    "count": ("{n} / {total} 件", "{n} / {total} items"),
+    "scanning": ("スキャン中…", "Scanning..."),
+    "scanned": ("{n} フォルダをスキャン済み", "{n} folder(s) scanned"),
+    "delete.title": ("削除確認", "Confirm delete"),
+    "delete.msg": ("「{name}」を削除しますか？", "Delete \"{name}\"?"),
+    "nourl.title": ("URLなし", "No URL"),
+    "nourl.msg": ("この項目にはURLが登録されていません。", "This item has no URL."),
+    "err.save": ("保存エラー", "Save error"), "err.generic": ("エラー", "Error"),
+    "import.title": ("インポート", "Import"),
+    "import.done": ("{n} 件追加しました（重複はスキップ）。", "Added {n} item(s) (duplicates skipped)."),
+    "bulk.title": ("一括追加", "Bulk add"),
+    "bulk.done": ("{n} 件追加しました（重複 {dup} 件はスキップ）。",
+                  "Added {n} item(s) ({dup} duplicate(s) skipped)."),
+    # --- 追加/編集ダイアログ ---
+    "edit.title_edit": ("項目を編集", "Edit item"), "edit.title_add": ("項目を追加", "Add item"),
+    "f.name_req": ("名前 *", "Name *"), "f.site_ph": ("例: Plugin Boutique / Splice", "e.g. Plugin Boutique / Splice"),
+    "f.date_ph": ("YYYY-MM-DD", "YYYY-MM-DD"),
+    "btn.fetch": ("取得", "Fetch"), "btn.save": ("保存", "Save"), "btn.cancel": ("キャンセル", "Cancel"),
+    "fetch.enter_url": ("URLを入力してください。", "Please enter a URL."),
+    "fetch.running": ("取得中…", "Fetching..."),
+    "fetch.fail": ("取得失敗: {err}", "Fetch failed: {err}"),
+    "fetch.ok": ("取得しました（空欄のみ反映）", "Fetched (only empty fields were filled)."),
+    "fetch.none": ("反映できる情報がないか、既に入力済みです。", "Nothing to fill in, or fields are already filled."),
+    "err.input": ("入力エラー", "Input error"),
+    "err.name": ("名前は必須です。", "Name is required."),
+    "err.date": ("購入日は YYYY-MM-DD 形式で入力してください。", "Enter the purchase date as YYYY-MM-DD."),
+    "err.url": ("URLは http:// または https:// で始めてください。", "The URL must start with http:// or https://."),
+    # --- 一括追加ダイアログ ---
+    "bd.title": ("管理サイトから一括追加", "Bulk add from a site"),
+    "bd.site_req": ("管理サイト *", "Site *"), "bd.site_ph": ("例: iZotope My Products", "e.g. iZotope My Products"),
+    "bd.url_ph": ("管理サイトのページURL https://...", "Site page URL https://..."),
+    "bd.vendor_ph": ("全件共通（空欄可）", "Shared by all (optional)"),
+    "bd.names": ("製品名（1行に1件）*", "Product names (one per line) *"),
+    "bd.extract": ("クリップボードのページから抽出", "Extract from clipboard page"),
+    "bd.hint": ("管理サイトのページで全選択→コピー後、上のボタンで製品名を抽出できます。"
+                "空行は無視。登録済み（名前+メーカーが同じ）はスキップします。",
+                "Select all and copy on the site's page, then use the button above to extract product names. "
+                "Blank lines are ignored; items already registered (same name + vendor) are skipped."),
+    "bd.no_clip": ("クリップボードにテキストがありません。", "The clipboard has no text."),
+    "bd.extracted": ("{n} 件を追加しました。不要な行は削除してから「追加」を押してください。",
+                     "Added {n} line(s). Remove any you don't need, then press Add."),
+    "bd.none_found": ("新しい製品名の候補が見つかりませんでした。", "No new product names were found."),
+    "bd.required": ("管理サイトと製品名は必須です。", "Site and product names are required."),
+    "extract.title": ("抽出", "Extract"),
+    # --- 設定ダイアログ ---
+    "set.title": ("設定", "Preferences"), "set.theme": ("テーマ", "Theme"),
+    "set.data": ("データフォルダ", "Data folder"), "set.open": ("開く", "Open"),
+    "set.scan": ("導入済み判定のスキャン対象フォルダ", "Folders scanned to detect installed items"),
+    "set.scan_empty": ("未設定（VST3フォルダやサンプルフォルダを追加）",
+                       "None (add your VST3 or sample folders)"),
+    "set.add_folder": ("フォルダ追加", "Add folder"), "set.rescan": ("再スキャン", "Rescan"),
+    "set.close": ("閉じる", "Close"),
+    # --- フィルタ ---
+    "flt.title": ("フィルタ", "Filter"), "flt.clear": ("すべて解除", "Clear all"), "flt.close": ("閉じる", "Close"),
+    "flt.empty": ("(未設定)", "(none)"),
+    # --- EULA / Store ---
+    "eula.title": ("使用許諾契約", "License Agreement"),
+    "eula.note": ("同意しない場合、アプリは終了します。", "If you decline, the app will close."),
+    "eula.accept": ("同意する", "I agree"), "eula.decline": ("同意しない", "Decline"),
+    "load.err_title": ("読込エラー", "Load error"),
+    "load.restore": ("items.json を読めないため .bak から復元します。",
+                     "Could not read items.json; restoring from the .bak file."),
+    "load.fail": ("items.json を読み込めません。", "Could not read items.json."),
+}
+
+
+def detect_lang() -> str:
+    """OSの表示言語から初期値を決める (日本語以外は英語)"""
+    try:
+        return "ja" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0xFF == 0x11 else "en"
+    except (AttributeError, OSError):
+        return "ja"
+
+
+def set_lang(lang: str):
+    global _lang
+    _lang = lang if lang in LANGS else "ja"
+
+
+def get_lang() -> str:
+    return _lang
+
+
+def t(key: str, **kw) -> str:
+    s = _S[key][0 if _lang == "ja" else 1]
+    return s.format(**kw) if kw else s
+
+
+def tv(value: str) -> str:
+    """保存値の表示用の訳 (未登録の自由入力はそのまま)"""
+    return VALUES_EN.get(value, value) if _lang == "en" else value
+
+
+def disp_list(values: list[str]) -> list[str]:
+    return [tv(v) for v in values]
+
+
+def canon(shown: str, values: list[str]) -> str:
+    """表示された値 → 保存用の正本値"""
+    return next((v for v in values if tv(v) == shown), shown)

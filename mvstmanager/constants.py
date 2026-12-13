@@ -26,20 +26,25 @@ CATEGORY_PRESETS = ["シンセ", "ドラム", "ピアノ/鍵盤", "ギター/ベ
 GENRE_PRESETS = ["EDM", "ハウス", "テクノ", "トランス", "ドラムンベース", "ダブステップ", "ヒップホップ", "トラップ",
                  "R&B", "ポップ", "ロック", "メタル", "ジャズ", "ファンク", "ローファイ", "アンビエント",
                  "シネマティック", "ワールド", "オーケストラ"]
+CATEGORY_PRESETS_EN = ["Synth", "Drums", "Piano/Keys", "Guitar/Bass", "Vocals", "EQ", "Compressor/Dynamics",
+                       "Reverb/Delay", "Distortion", "Mastering", "Utility", "Loops", "One-shots"]
+GENRE_PRESETS_EN = ["EDM", "House", "Techno", "Trance", "Drum & Bass", "Dubstep", "Hip-hop", "Trap",
+                    "R&B", "Pop", "Rock", "Metal", "Jazz", "Funk", "Lo-fi", "Ambient",
+                    "Cinematic", "World", "Orchestral"]
 STATUSES = ["所有済み", "ウィッシュリスト"]
 ACQUISITIONS = ["購入", "期間限定無料", "無料"]
 FIELDS = ["name", "vendor", "site", "type", "category", "genre", "acquisition", "status", "purchase_date", "url", "memo"]
-COLUMNS = [  # key, 見出し, 幅
-    ("name", "名前", 220),
-    ("vendor", "メーカー", 130),
-    ("site", "管理サイト", 130),
-    ("type", "種別", 110),
-    ("category", "カテゴリ", 110),
-    ("genre", "音楽ジャンル", 110),
-    ("acquisition", "入手", 100),
-    ("status", "状態", 110),
-    ("dl", "導入", 80),
-    ("purchase_date", "購入日", 90),
-    ("url", "URL", 220),
-    ("memo", "メモ", 220),
+COLUMNS = [  # key, 幅 (見出しは i18n の col.<key>)
+    ("name", 220),
+    ("vendor", 130),
+    ("site", 130),
+    ("type", 110),
+    ("category", 110),
+    ("genre", 110),
+    ("acquisition", 100),
+    ("status", 110),
+    ("dl", 80),
+    ("purchase_date", 90),
+    ("url", 220),
+    ("memo", 220),
 ]

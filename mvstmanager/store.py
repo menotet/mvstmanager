@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox
 
+from .i18n import t
 from .constants import (ACQUISITIONS, BACKUP_DIR, DATA_DIR, DATA_FILE, FIELDS, MAX_BACKUPS,
                         STATUSES, TYPE_ALIASES, TYPES)
 
@@ -26,10 +27,10 @@ class Store:
         except (json.JSONDecodeError, OSError):
             bak = DATA_FILE.with_suffix(".json.bak")
             if bak.exists():
-                messagebox.showwarning("読込エラー", "items.json を読めないため .bak から復元します。")
+                messagebox.showwarning(t("load.err_title"), t("load.restore"))
                 data = json.loads(bak.read_text(encoding="utf-8"))
             else:
-                messagebox.showerror("読込エラー", "items.json を読み込めません。")
+                messagebox.showerror(t("load.err_title"), t("load.fail"))
                 return
         raw = data["items"] if isinstance(data, dict) else data
         self.items = [self.normalize(i) for i in raw]

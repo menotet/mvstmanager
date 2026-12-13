@@ -4,7 +4,8 @@ import json
 import customtkinter as ctk
 
 from .constants import CONFIG_DIR, EULA_STATE_FILE
-from .eula_text import EULA_TEXT
+from .eula_text import get_eula_text
+from .i18n import t
 
 
 def is_accepted() -> bool:
@@ -28,7 +29,7 @@ class EulaDialog(ctk.CTkToplevel):
     def __init__(self, master, text: str):
         super().__init__(master)
         self.accepted = False
-        self.title("使用許諾契約")
+        self.title(t("eula.title"))
         self.geometry("620x560")
         self.resizable(False, False)
         self.transient(master)
@@ -37,11 +38,11 @@ class EulaDialog(ctk.CTkToplevel):
         box.insert("1.0", text)
         box.configure(state="disabled")
         box.pack(fill="both", expand=True, padx=16, pady=(16, 8))
-        ctk.CTkLabel(self, text="同意しない場合、アプリは終了します。", text_color="gray").pack()
+        ctk.CTkLabel(self, text=t("eula.note"), text_color="gray").pack()
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(pady=12)
-        ctk.CTkButton(bar, text="同意する", width=110, command=self._accept).pack(side="left", padx=6)
-        ctk.CTkButton(bar, text="同意しない", width=110, fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(bar, text=t("eula.accept"), width=120, command=self._accept).pack(side="left", padx=6)
+        ctk.CTkButton(bar, text=t("eula.decline"), width=120, fg_color="gray40", hover_color="gray30",
                       command=self.destroy).pack(side="left", padx=6)
         self.after(100, self.grab_set)
 
@@ -54,7 +55,7 @@ def ensure_eula_accepted(app) -> bool:
     """未同意ならダイアログを表示。同意されなければ False。"""
     if not needs_eula():
         return True
-    dlg = EulaDialog(app, EULA_TEXT)
+    dlg = EulaDialog(app, get_eula_text())
     app.wait_window(dlg)
     if not dlg.accepted:
         return False
