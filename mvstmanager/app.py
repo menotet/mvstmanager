@@ -5,6 +5,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import customtkinter as ctk
 
+from .bulk_dialog import BulkAddDialog
 from .constants import COLUMNS, STATUSES, TYPES
 from .edit_dialog import EditDialog
 from .filter_popup import SECTIONS, FilterPopup
@@ -83,6 +84,7 @@ class App(ctk.CTk):
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(fill="x", padx=16, pady=(6, 14))
         ctk.CTkButton(bar, text="追加", width=80, command=self.add_item).pack(side="left")
+        ctk.CTkButton(bar, text="一括追加", width=90, command=self.bulk_add).pack(side="left", padx=(8, 0))
         ctk.CTkButton(bar, text="編集", width=80, command=self.edit_item).pack(side="left", padx=8)
         ctk.CTkButton(bar, text="URLを開く", width=110, command=self.open_url).pack(side="left")
         ctk.CTkButton(bar, text="削除", width=80, fg_color="#c0392b", hover_color="#962d22",
@@ -185,6 +187,18 @@ class App(ctk.CTk):
 
     def add_item(self):
         EditDialog(self, None, self._add_done)
+
+    def bulk_add(self):
+        # 選択中の項目があれば、そのサイト情報を初期値にする
+        sel = self.selected()
+        defaults = {k: sel[k] for k in ("site", "url", "vendor", "type", "acquisition", "status")} if sel else None
+
+        def ok(rows) -> bool:
+            n = self.store.add_many(rows)
+            self.commit()
+            messagebox.showinfo("一括追加", f"{n} 件追加しました（重複 {len(rows) - n} 件はスキップ）。")
+            return True
+        BulkAddDialog(self, ok, defaults)
 
     def on_paste(self, _event=None):
         """一覧画面でURLを貼り付けたら、取得して確認・編集ダイアログを開く"""

@@ -17,6 +17,7 @@ def build_menubar(app) -> tk.StringVar:
 
     m_edit = tk.Menu(mb, tearoff=0)
     m_edit.add_command(label="追加", command=app.add_item)
+    m_edit.add_command(label="管理サイトから一括追加...", command=app.bulk_add)
     m_edit.add_command(label="編集", command=app.edit_item)
     m_edit.add_command(label="URLを開く", command=app.open_url)
     m_edit.add_separator()

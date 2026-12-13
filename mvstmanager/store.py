@@ -51,6 +51,19 @@ class Store:
         fields["id"] = uuid.uuid4().hex
         self.items.append(fields)
 
+    def add_many(self, rows: list[dict]) -> int:
+        """名前+メーカーが重複するものは除いて追加し、追加件数を返す"""
+        existing = {(i["name"].lower(), i["vendor"].lower()) for i in self.items}
+        added = 0
+        for r in rows:
+            key = (r["name"].lower(), r["vendor"].lower())
+            if key in existing:
+                continue
+            existing.add(key)
+            self.add(dict(r))
+            added += 1
+        return added
+
     def save(self):
         payload = json.dumps({"version": 1, "items": self.items}, ensure_ascii=False, indent=2)
         tmp = DATA_FILE.with_suffix(".json.tmp")
