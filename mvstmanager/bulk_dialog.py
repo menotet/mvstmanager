@@ -16,7 +16,7 @@ class BulkAddDialog(ctk.CTkToplevel):
         d = defaults or {}
         self.on_ok = on_ok
         self.title("管理サイトから一括追加")
-        self.geometry("520x680")
+        self.geometry("520x720")
         self.resizable(False, False)
         self.transient(master)
         self.after(100, self.grab_set)
@@ -31,28 +31,31 @@ class BulkAddDialog(ctk.CTkToplevel):
         self.category = ctk.CTkComboBox(self, values=master.category_choices())
         self.category.set(d.get("category", ""))
         self._row(4, "カテゴリ", self.category)
+        self.genre = ctk.CTkComboBox(self, values=master.genre_choices())
+        self.genre.set(d.get("genre", ""))
+        self._row(5, "音楽ジャンル", self.genre)
         self.acq = ctk.CTkSegmentedButton(self, values=ACQUISITIONS)
         self.acq.set(d.get("acquisition", ACQUISITIONS[0]))
-        self._row(5, "入手", self.acq)
+        self._row(6, "入手", self.acq)
         self.status = ctk.CTkSegmentedButton(self, values=STATUSES)
         self.status.set(d.get("status", STATUSES[0]))
-        self._row(6, "状態", self.status)
+        self._row(7, "状態", self.status)
 
         head = ctk.CTkFrame(self, fg_color="transparent")
-        head.grid(row=7, column=0, columnspan=2, padx=16, sticky="ew")
+        head.grid(row=8, column=0, columnspan=2, padx=16, sticky="ew")
         ctk.CTkLabel(head, text="製品名（1行に1件）*").pack(side="left")
         ctk.CTkButton(head, text="クリップボードのページから抽出", width=210,
                       command=self.paste_extract).pack(side="right")
         self.names = ctk.CTkTextbox(self, height=260)
-        self.names.grid(row=8, column=0, columnspan=2, padx=16, pady=(4, 0), sticky="nsew")
-        self.grid_rowconfigure(8, weight=1)
+        self.names.grid(row=9, column=0, columnspan=2, padx=16, pady=(4, 0), sticky="nsew")
+        self.grid_rowconfigure(9, weight=1)
         self.hint = ctk.CTkLabel(self, text="管理サイトのページで全選択→コピー後、上のボタンで製品名を抽出できます。"
                                  "空行は無視。登録済み（名前+メーカーが同じ）はスキップします。",
                                  text_color="gray", wraplength=480, justify="left")
-        self.hint.grid(row=9, column=0, columnspan=2, padx=16, pady=4, sticky="w")
+        self.hint.grid(row=10, column=0, columnspan=2, padx=16, pady=4, sticky="w")
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.grid(row=10, column=0, columnspan=2, pady=12)
+        bar.grid(row=11, column=0, columnspan=2, pady=12)
         ctk.CTkButton(bar, text="追加", width=100, command=self.submit).pack(side="left", padx=6)
         ctk.CTkButton(bar, text="キャンセル", width=100, fg_color="gray40",
                       hover_color="gray30", command=self.destroy).pack(side="left", padx=6)
@@ -95,6 +98,7 @@ class BulkAddDialog(ctk.CTkToplevel):
             return
         common = {"site": site, "url": url, "vendor": self.vendor.get().strip(),
                   "type": self.type.get(), "category": self.category.get().strip(),
+                  "genre": self.genre.get().strip(),
                   "acquisition": self.acq.get(), "status": self.status.get(),
                   "purchase_date": "", "memo": ""}
         if self.on_ok([{**common, "name": n} for n in names]):

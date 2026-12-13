@@ -8,6 +8,7 @@ from .scanner import DL_NO, DL_YES
 SECTIONS = [
     ("type", "種別", TYPES),
     ("category", "カテゴリ", None),
+    ("genre", "音楽ジャンル", None),
     ("acquisition", "入手", ACQUISITIONS),
     ("status", "状態", STATUSES),
     ("dl", "導入", [DL_YES, DL_NO]),
