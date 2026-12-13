@@ -1,10 +1,14 @@
 """VST & サンプル管理アプリ (仮実装) - customtkinter + JSON"""
 import csv
 import json
+import re
 import shutil
+import threading
+import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 import tkinter as tk
@@ -43,6 +47,63 @@ def load_settings() -> dict:
 def save_settings(d: dict):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     SETTINGS_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+FETCH_TIMEOUT = 10
+FETCH_MAX_BYTES = 1024 * 1024  # 1MB
+FETCH_UA = "Mozilla/5.0 (compatible; AudioCatalog/1.0)"
+
+
+class _MetaParser(HTMLParser):
+    """<title> と og:/description メタ情報だけを拾う軽量パーサ"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta: dict[str, str] = {}
+        self.title = ""
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "title":
+            self._in_title = True
+        elif tag == "meta":
+            key = (a.get("property") or a.get("name") or "").lower()
+            if key and a.get("content"):
+                self.meta.setdefault(key, a["content"].strip())
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+def fetch_page_info(url: str) -> dict:
+    """URLのページから name / vendor / memo の候補を取得する。失敗時は例外。"""
+    if not url.lower().startswith(("http://", "https://")):
+        raise ValueError("URLは http:// または https:// で始めてください。")
+    req = urllib.request.Request(url, headers={"User-Agent": FETCH_UA, "Accept-Language": "ja,en;q=0.8"})
+    with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as res:
+        raw = res.read(FETCH_MAX_BYTES)
+        charset = res.headers.get_content_charset()
+    if not charset:
+        m = re.search(rb'charset=["\']?([\w-]+)', raw[:4096], re.I)
+        charset = m.group(1).decode("ascii") if m else "utf-8"
+    try:
+        html = raw.decode(charset, errors="replace")
+    except LookupError:
+        html = raw.decode("utf-8", errors="replace")
+
+    p = _MetaParser()
+    p.feed(html)
+    clean = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
+    name = clean(p.meta.get("og:title") or p.title)
+    vendor = clean(p.meta.get("og:site_name") or p.meta.get("application-name") or "")
+    memo = clean(p.meta.get("og:description") or p.meta.get("description") or "")
+    return {"name": name, "vendor": vendor, "memo": memo}
 
 
 class Store:
@@ -128,9 +189,9 @@ class Store:
 
 
 class EditDialog(ctk.CTkToplevel):
-    def __init__(self, master, item: dict | None, on_ok):
+    def __init__(self, master, item: dict | None, on_ok, autofetch: bool = False):
         super().__init__(master)
-        self.title("項目を編集" if item else "項目を追加")
+        self.title("項目を編集" if item and item.get("id") else "項目を追加")
         self.geometry("460x520")
         self.resizable(False, False)
         self.on_ok = on_ok
@@ -148,7 +209,16 @@ class EditDialog(ctk.CTkToplevel):
         self.status.set(self.item.get("status", STATUSES[0]))
         self._row(3, "状態", self.status)
         self.date = self._entry(4, "購入日", "purchase_date", placeholder="YYYY-MM-DD")
-        self.url = self._entry(5, "URL", "url", placeholder="https://...")
+        url_row = ctk.CTkFrame(self, fg_color="transparent")
+        url_row.grid_columnconfigure(0, weight=1)
+        self.url = ctk.CTkEntry(url_row, placeholder_text="https://...")
+        self.url.insert(0, self.item.get("url", ""))
+        self.url.grid(row=0, column=0, sticky="ew")
+        self.fetch_btn = ctk.CTkButton(url_row, text="取得", width=60, command=self.fetch_from_url)
+        self.fetch_btn.grid(row=0, column=1, padx=(6, 0))
+        self.fetch_msg = ctk.CTkLabel(url_row, text="", text_color="gray", anchor="w")
+        self.fetch_msg.grid(row=1, column=0, columnspan=2, sticky="w")
+        self._row(5, "URL", url_row)
         self.memo = ctk.CTkTextbox(self, height=130)
         self.memo.insert("1.0", self.item.get("memo", ""))
         self._row(6, "メモ", self.memo)
@@ -159,6 +229,10 @@ class EditDialog(ctk.CTkToplevel):
         ctk.CTkButton(bar, text="キャンセル", width=100, fg_color="gray40",
                       hover_color="gray30", command=self.destroy).pack(side="left", padx=6)
         self.name.focus()
+        # URL欄に貼り付けたら自動で取得 (空欄のみ反映)
+        self.url.bind("<<Paste>>", lambda e: self.after(50, self.fetch_from_url), add="+")
+        if autofetch:
+            self.after(200, self.fetch_from_url)
 
     def _row(self, r, label, widget):
         ctk.CTkLabel(self, text=label).grid(row=r, column=0, padx=(16, 8), pady=8, sticky="ne")
@@ -169,6 +243,45 @@ class EditDialog(ctk.CTkToplevel):
         e.insert(0, self.item.get(key, ""))
         self._row(r, label, e)
         return e
+
+    def fetch_from_url(self):
+        url = self.url.get().strip()
+        if not url:
+            self.fetch_msg.configure(text="URLを入力してください。")
+            return
+        self.fetch_btn.configure(state="disabled")
+        self.fetch_msg.configure(text="取得中…")
+
+        def work():
+            try:
+                result, err = fetch_page_info(url), None
+            except Exception as e:  # noqa: BLE001
+                result, err = None, e
+            try:
+                self.after(0, lambda: self._on_fetched(result, err))
+            except (tk.TclError, RuntimeError):
+                pass  # ダイアログが既に閉じられた
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_fetched(self, info, err):
+        if not self.winfo_exists():
+            return
+        self.fetch_btn.configure(state="normal")
+        if err or not info:
+            self.fetch_msg.configure(text=f"取得失敗: {err}")
+            return
+        filled = []
+        # 入力済みの欄は上書きしない
+        for key, widget in (("name", self.name), ("vendor", self.vendor)):
+            if info[key] and not widget.get().strip():
+                widget.insert(0, info[key])
+                filled.append(key)
+        if info["memo"] and not self.memo.get("1.0", "end").strip():
+            self.memo.insert("1.0", info["memo"])
+            filled.append("memo")
+        self.fetch_msg.configure(
+            text="取得しました（空欄のみ反映）" if filled else "反映できる情報がないか、既に入力済みです。")
 
     def submit(self):
         name = self.name.get().strip()
@@ -257,6 +370,7 @@ class App(ctk.CTk):
         self.tree.bind("<Double-1>", lambda e: self.edit_item())
         self.tree.bind("<Return>", lambda e: self.edit_item())
         self.tree.bind("<Delete>", lambda e: self.delete_item())
+        self.bind("<Control-v>", self.on_paste)
         self.apply_tree_theme()
 
     def _build_footer(self):
@@ -355,6 +469,24 @@ class App(ctk.CTk):
             self.store.items.append(d)
             self.commit()
         EditDialog(self, None, ok)
+
+    def on_paste(self, _event=None):
+        """一覧画面でURLを貼り付けたら、取得して確認・編集ダイアログを開く"""
+        if isinstance(self.focus_get(), (tk.Entry, tk.Text)):
+            return  # 検索欄などへの通常の貼り付けを妨げない
+        try:
+            text = self.clipboard_get().strip()
+        except tk.TclError:
+            return
+        url = text.splitlines()[0].strip() if text else ""
+        if not url.lower().startswith(("http://", "https://")):
+            return
+
+        def ok(d):
+            d["id"] = uuid.uuid4().hex
+            self.store.items.append(d)
+            self.commit()
+        EditDialog(self, {"url": url}, ok, autofetch=True)
 
     def edit_item(self):
         item = self.selected()
