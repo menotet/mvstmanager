@@ -29,11 +29,13 @@ class BulkAddDialog(ctk.CTkToplevel):
         self.type = ctk.CTkSegmentedButton(self, values=disp_list(TYPES))
         self.type.set(tv(d.get("type", TYPES[0])))
         self._row(3, t("col.type"), self.type)
-        self.category = ctk.CTkComboBox(self, values=master.category_choices())
-        self.category.set(d.get("category", ""))
+        self.cat_choices = master.category_choices()
+        self.category = ctk.CTkComboBox(self, values=disp_list(self.cat_choices))
+        self.category.set(tv(d.get("category", "")))
         self._row(4, t("col.category"), self.category)
-        self.genre = ctk.CTkComboBox(self, values=master.genre_choices())
-        self.genre.set(d.get("genre", ""))
+        self.genre_choices = master.genre_choices()
+        self.genre = ctk.CTkComboBox(self, values=disp_list(self.genre_choices))
+        self.genre.set(tv(d.get("genre", "")))
         self._row(5, t("col.genre"), self.genre)
         self.acq = ctk.CTkSegmentedButton(self, values=disp_list(ACQUISITIONS))
         self.acq.set(tv(d.get("acquisition", ACQUISITIONS[0])))
@@ -97,8 +99,8 @@ class BulkAddDialog(ctk.CTkToplevel):
             messagebox.showwarning(t("err.input"), t("err.url"), parent=self)
             return
         common = {"site": site, "url": url, "vendor": self.vendor.get().strip(),
-                  "type": canon(self.type.get(), TYPES), "category": self.category.get().strip(),
-                  "genre": self.genre.get().strip(),
+                  "type": canon(self.type.get(), TYPES), "category": canon(self.category.get().strip(), self.cat_choices),
+                  "genre": canon(self.genre.get().strip(), self.genre_choices),
                   "acquisition": canon(self.acq.get(), ACQUISITIONS),
                   "status": canon(self.status.get(), STATUSES),
                   "purchase_date": "", "memo": ""}

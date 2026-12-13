@@ -7,9 +7,13 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox
 
-from .i18n import t
+from .i18n import t, to_canon
 from .constants import (ACQUISITIONS, BACKUP_DIR, DATA_DIR, DATA_FILE, FIELDS, MAX_BACKUPS,
                         STATUSES, TYPE_ALIASES, TYPES)
+
+
+# 日本語表記で保存された旧データを英語の正本に直す項目
+CANON_FIELDS = {"type", "category", "genre", "acquisition", "status"}
 
 
 class Store:
@@ -37,7 +41,8 @@ class Store:
 
     @staticmethod
     def normalize(i: dict) -> dict:
-        d = {k: str(i.get(k, "") or "") for k in FIELDS}
+        d = {k: to_canon(str(i.get(k, "") or "").strip()) if k in CANON_FIELDS else str(i.get(k, "") or "")
+             for k in FIELDS}
         d["id"] = i.get("id") or uuid.uuid4().hex
         d["type"] = TYPE_ALIASES.get(d["type"].strip().lower(), d["type"])
         if d["type"] not in TYPES:

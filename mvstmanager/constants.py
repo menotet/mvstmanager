@@ -15,24 +15,27 @@ SETTINGS_FILE = CONFIG_DIR / "settings.json"
 EULA_STATE_FILE = CONFIG_DIR / "eula.json"  # 同意状態のみ保存
 LEGACY_SETTINGS_FILE = DATA_DIR / "settings.json"  # 旧保存先 (初回のみ移行)
 
-TYPES = ["VST音源", "VSTエフェクト", "Sample"]
+# 保存ファイルの中身は英語表記が正本。日本語表示は i18n.py で対応づける。
+TYPES = ["VST Instrument", "VST Effect", "Sample"]
 # 旧データ・CSV の表記ゆれ → 現行の種別 (旧 "VST" は音源扱い)
-TYPE_ALIASES = {"vst": "VST音源", "vsti": "VST音源", "instrument": "VST音源", "音源": "VST音源",
-                "effect": "VSTエフェクト", "fx": "VSTエフェクト", "エフェクト": "VSTエフェクト"}
-# カテゴリは自由入力。入力欄の候補として使う
-CATEGORY_PRESETS = ["シンセ", "ドラム", "ピアノ/鍵盤", "ギター/ベース", "ボーカル", "EQ", "コンプ/ダイナミクス",
-                 "リバーブ/ディレイ", "ディストーション", "マスタリング", "ユーティリティ", "ループ", "ワンショット"]
-# 音楽ジャンルも自由入力(入力欄の候補)
-GENRE_PRESETS = ["EDM", "ハウス", "テクノ", "トランス", "ドラムンベース", "ダブステップ", "ヒップホップ", "トラップ",
-                 "R&B", "ポップ", "ロック", "メタル", "ジャズ", "ファンク", "ローファイ", "アンビエント",
-                 "シネマティック", "ワールド", "オーケストラ"]
-CATEGORY_PRESETS_EN = ["Synth", "Drums", "Piano/Keys", "Guitar/Bass", "Vocals", "EQ", "Compressor/Dynamics",
-                       "Reverb/Delay", "Distortion", "Mastering", "Utility", "Loops", "One-shots"]
-GENRE_PRESETS_EN = ["EDM", "House", "Techno", "Trance", "Drum & Bass", "Dubstep", "Hip-hop", "Trap",
-                    "R&B", "Pop", "Rock", "Metal", "Jazz", "Funk", "Lo-fi", "Ambient",
-                    "Cinematic", "World", "Orchestral"]
-STATUSES = ["所有済み", "ウィッシュリスト"]
-ACQUISITIONS = ["購入", "期間限定無料", "無料"]
+TYPE_ALIASES = {"vst": "VST Instrument", "vsti": "VST Instrument", "instrument": "VST Instrument",
+                "effect": "VST Effect", "fx": "VST Effect"}
+STATUSES = ["Owned", "Wishlist"]
+ACQUISITIONS = ["Purchased", "Limited-time free", "Free"]
+# カテゴリ・音楽ジャンルは自由入力。入力欄の候補 (英語の正本, 日本語表示)
+CATEGORY_PAIRS = [
+    ("Synth", "シンセ"), ("Drums", "ドラム"), ("Piano/Keys", "ピアノ/鍵盤"), ("Guitar/Bass", "ギター/ベース"),
+    ("Vocals", "ボーカル"), ("EQ", "EQ"), ("Compressor/Dynamics", "コンプ/ダイナミクス"),
+    ("Reverb/Delay", "リバーブ/ディレイ"), ("Distortion", "ディストーション"), ("Mastering", "マスタリング"),
+    ("Utility", "ユーティリティ"), ("Loops", "ループ"), ("One-shots", "ワンショット")]
+GENRE_PAIRS = [
+    ("EDM", "EDM"), ("House", "ハウス"), ("Techno", "テクノ"), ("Trance", "トランス"),
+    ("Drum & Bass", "ドラムンベース"), ("Dubstep", "ダブステップ"), ("Hip-hop", "ヒップホップ"), ("Trap", "トラップ"),
+    ("R&B", "R&B"), ("Pop", "ポップ"), ("Rock", "ロック"), ("Metal", "メタル"), ("Jazz", "ジャズ"),
+    ("Funk", "ファンク"), ("Lo-fi", "ローファイ"), ("Ambient", "アンビエント"),
+    ("Cinematic", "シネマティック"), ("World", "ワールド"), ("Orchestral", "オーケストラ")]
+CATEGORY_PRESETS = [en for en, _ in CATEGORY_PAIRS]
+GENRE_PRESETS = [en for en, _ in GENRE_PAIRS]
 FIELDS = ["name", "vendor", "site", "type", "category", "genre", "acquisition", "status", "purchase_date", "url", "memo"]
 COLUMNS = [  # key, 幅 (見出しは i18n の col.<key>)
     ("name", 220),

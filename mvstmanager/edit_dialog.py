@@ -29,11 +29,13 @@ class EditDialog(ctk.CTkToplevel):
         self.type = ctk.CTkSegmentedButton(self, values=disp_list(TYPES))
         self.type.set(tv(self.item.get("type", TYPES[0])))
         self._row(3, t("col.type"), self.type)
-        self.category = ctk.CTkComboBox(self, values=master.category_choices())
-        self.category.set(self.item.get("category", ""))
+        self.cat_choices = master.category_choices()
+        self.category = ctk.CTkComboBox(self, values=disp_list(self.cat_choices))
+        self.category.set(tv(self.item.get("category", "")))
         self._row(4, t("col.category"), self.category)
-        self.genre = ctk.CTkComboBox(self, values=master.genre_choices())
-        self.genre.set(self.item.get("genre", ""))
+        self.genre_choices = master.genre_choices()
+        self.genre = ctk.CTkComboBox(self, values=disp_list(self.genre_choices))
+        self.genre.set(tv(self.item.get("genre", "")))
         self._row(5, t("col.genre"), self.genre)
         self.acq = ctk.CTkSegmentedButton(self, values=disp_list(ACQUISITIONS))
         self.acq.set(tv(self.item.get("acquisition", ACQUISITIONS[0])))
@@ -134,8 +136,8 @@ class EditDialog(ctk.CTkToplevel):
             return
         self.on_ok({
             "name": name, "vendor": self.vendor.get().strip(), "site": self.site.get().strip(),
-            "type": canon(self.type.get(), TYPES), "category": self.category.get().strip(),
-            "genre": self.genre.get().strip(),
+            "type": canon(self.type.get(), TYPES), "category": canon(self.category.get().strip(), self.cat_choices),
+            "genre": canon(self.genre.get().strip(), self.genre_choices),
             "acquisition": canon(self.acq.get(), ACQUISITIONS),
             "status": canon(self.status.get(), STATUSES), "purchase_date": date, "url": url,
             "memo": self.memo.get("1.0", "end").strip(),

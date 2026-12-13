@@ -9,7 +9,7 @@ SCAN_MAX_DEPTH = 6
 SCAN_MAX_ENTRIES = 300_000
 # これらの拡張子のフォルダはプラグイン本体なので中には入らない
 SCAN_LEAF_DIR_SUFFIXES = {".vst3", ".vst", ".component", ".aaxplugin", ".app"}
-DL_YES, DL_NO = "✔ 導入済", "未導入"
+DL_YES, DL_NO = "✔ Installed", "Not installed"  # 表示の訳は i18n.py
 
 
 def norm_name(s: str) -> str:

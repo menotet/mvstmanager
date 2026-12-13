@@ -6,12 +6,11 @@ from tkinter import filedialog, messagebox, ttk
 import customtkinter as ctk
 
 from .bulk_dialog import BulkAddDialog
-from .constants import (CATEGORY_PRESETS, CATEGORY_PRESETS_EN, COLUMNS, GENRE_PRESETS, GENRE_PRESETS_EN,
-                        STATUSES)
+from .constants import CATEGORY_PRESETS, COLUMNS, GENRE_PRESETS, STATUSES
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
-from .i18n import detect_lang, get_lang, set_lang, t, tv
+from .i18n import detect_lang, set_lang, t, tv
 from .menubar import build_menubar
 from .scanner import install_state, scan_async
 from .settings import load_settings, save_settings
@@ -218,14 +217,12 @@ class App(ctk.CTk):
 
     def genre_choices(self) -> list[str]:
         used = {i["genre"] for i in self.store.items if i["genre"]}
-        base = GENRE_PRESETS if get_lang() == "ja" else GENRE_PRESETS_EN
-        return base + sorted(used - set(GENRE_PRESETS) - set(GENRE_PRESETS_EN) - set(base), key=str.lower)
+        return GENRE_PRESETS + sorted(used - set(GENRE_PRESETS), key=str.lower)
 
     def category_choices(self) -> list[str]:
         """入力欄の候補: 既定 + 登録済みカテゴリ"""
         used = {i["category"] for i in self.store.items if i["category"]}
-        base = CATEGORY_PRESETS if get_lang() == "ja" else CATEGORY_PRESETS_EN
-        return base + sorted(used - set(CATEGORY_PRESETS) - set(CATEGORY_PRESETS_EN), key=str.lower)
+        return CATEGORY_PRESETS + sorted(used - set(CATEGORY_PRESETS), key=str.lower)
 
     def bulk_add(self):
         # 選択中の項目があれば、そのサイト情報を初期値にする

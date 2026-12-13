@@ -1,19 +1,24 @@
 """表示言語の切替 (日本語 / English)
 
-保存データの値(種別・状態など)は日本語の表記を正本とし、表示時だけ tv() で訳す。
+保存データの値(種別・状態など)は英語の表記を正本とし、日本語表示のときだけ tv() で訳す。
 """
 import ctypes
+
+from .constants import CATEGORY_PAIRS, GENRE_PAIRS
 
 LANGS = {"ja": "日本語", "en": "English"}
 _lang = "ja"
 
-# 保存される正本の値 → 英語表示
-VALUES_EN = {
-    "VST音源": "VST Instrument", "VSTエフェクト": "VST Effect", "Sample": "Sample",
-    "所有済み": "Owned", "ウィッシュリスト": "Wishlist",
-    "購入": "Purchased", "期間限定無料": "Limited-time free", "無料": "Free",
-    "✔ 導入済": "✔ Installed", "未導入": "Not installed",
+# 保存される正本の値(英語) → 日本語表示
+VALUES_JA = {
+    "VST Instrument": "VST音源", "VST Effect": "VSTエフェクト", "Sample": "Sample",
+    "Owned": "所有済み", "Wishlist": "ウィッシュリスト",
+    "Purchased": "購入", "Limited-time free": "期間限定無料", "Free": "無料",
+    "✔ Installed": "✔ 導入済", "Not installed": "未導入",
+    **dict(CATEGORY_PAIRS), **dict(GENRE_PAIRS),
 }
+# 日本語表記 → 正本 (旧データ・CSV の読み込み用)
+_JA_TO_CANON = {ja: en for en, ja in VALUES_JA.items() if ja != en}
 
 # key: (日本語, English)
 _S = {
@@ -129,7 +134,12 @@ def t(key: str, **kw) -> str:
 
 def tv(value: str) -> str:
     """保存値の表示用の訳 (未登録の自由入力はそのまま)"""
-    return VALUES_EN.get(value, value) if _lang == "en" else value
+    return VALUES_JA.get(value, value) if _lang == "ja" else value
+
+
+def to_canon(value: str) -> str:
+    """日本語表記で書かれた旧データを、英語の正本に直す"""
+    return _JA_TO_CANON.get(value, value)
 
 
 def disp_list(values: list[str]) -> list[str]:
@@ -138,4 +148,4 @@ def disp_list(values: list[str]) -> list[str]:
 
 def canon(shown: str, values: list[str]) -> str:
     """表示された値 → 保存用の正本値"""
-    return next((v for v in values if tv(v) == shown), shown)
+    return next((v for v in values if tv(v) == shown), to_canon(shown))
