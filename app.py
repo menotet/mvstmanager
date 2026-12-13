@@ -387,27 +387,43 @@ class App(ctk.CTk):
 
     # ---------- UI ----------
     def _build_toolbar(self):
-        # --- 上段: ツールバー (インポート/エクスポート/設定を収容) ---
-        tb = ctk.CTkFrame(self, corner_radius=0, height=48)
-        tb.pack(fill="x")
-        ctk.CTkLabel(tb, text="VST & Sample Manager",
-                     font=ctk.CTkFont(size=16, weight="bold")).pack(side="left", padx=16, pady=10)
-        ctk.CTkButton(tb, text="⚙ 設定", width=80, fg_color="transparent", border_width=1,
-                      text_color=("gray10", "gray90"), command=self.open_settings).pack(side="right", padx=(4, 16))
-        self.export_btn = ctk.CTkButton(tb, text="⬆ エクスポート ▾", width=130, fg_color="transparent",
-                                        border_width=1, text_color=("gray10", "gray90"),
-                                        command=self.show_export_menu)
-        self.export_btn.pack(side="right", padx=4)
-        ctk.CTkButton(tb, text="⬇ インポート", width=110, fg_color="transparent", border_width=1,
-                      text_color=("gray10", "gray90"), command=self.do_import).pack(side="right", padx=4)
+        # --- 従来型のプルダウンメニューバー ---
+        mb = tk.Menu(self)
+        m_file = tk.Menu(mb, tearoff=0)
+        m_file.add_command(label="インポート...", command=self.do_import)
+        m_file.add_separator()
+        m_file.add_command(label="JSON でエクスポート...", command=lambda: self.do_export(False))
+        m_file.add_command(label="CSV でエクスポート...", command=lambda: self.do_export(True))
+        m_file.add_separator()
+        m_file.add_command(label="終了", command=self.destroy)
+        mb.add_cascade(label="ファイル(F)", menu=m_file, underline=5)
 
-        # --- 下段: 検索・フィルタ ---
+        m_edit = tk.Menu(mb, tearoff=0)
+        m_edit.add_command(label="追加", command=self.add_item)
+        m_edit.add_command(label="編集", command=self.edit_item)
+        m_edit.add_command(label="URLを開く", command=self.open_url)
+        m_edit.add_separator()
+        m_edit.add_command(label="削除", command=self.delete_item)
+        mb.add_cascade(label="編集(E)", menu=m_edit, underline=3)
+
+        m_set = tk.Menu(mb, tearoff=0)
+        m_theme = tk.Menu(m_set, tearoff=0)
+        self.theme_var = tk.StringVar(value=self.settings.get("theme", "system"))
+        for label, mode in (("システム", "system"), ("ライト", "light"), ("ダーク", "dark")):
+            m_theme.add_radiobutton(label=label, value=mode, variable=self.theme_var,
+                                    command=lambda m=mode: self.set_theme(m))
+        m_set.add_cascade(label="テーマ", menu=m_theme)
+        m_set.add_command(label="環境設定...", command=self.open_settings)
+        mb.add_cascade(label="設定(S)", menu=m_set, underline=3)
+        self.configure(menu=mb)
+
+        # --- 検索・フィルタ ---
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.pack(fill="x", padx=16, pady=(12, 6))
+        bar.pack(fill="x", padx=12, pady=(10, 4))
         self.q = ctk.StringVar()
         self.q.trace_add("write", lambda *_: self.refresh())
         ctk.CTkEntry(bar, textvariable=self.q, width=260,
-                     placeholder_text="🔍 名前・メーカー・サイト・メモで検索").pack(side="left")
+                     placeholder_text="検索（名前・メーカー・サイト・メモ）").pack(side="left")
         self.f_type = ctk.CTkSegmentedButton(bar, values=["すべて"] + TYPES, command=lambda _: self.refresh())
         self.f_type.set("すべて")
         self.f_type.pack(side="left", padx=(12, 0))
@@ -437,9 +453,9 @@ class App(ctk.CTk):
     def _build_footer(self):
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(fill="x", padx=16, pady=(6, 14))
-        ctk.CTkButton(bar, text="＋ 追加", width=90, command=self.add_item).pack(side="left")
+        ctk.CTkButton(bar, text="追加", width=80, command=self.add_item).pack(side="left")
         ctk.CTkButton(bar, text="編集", width=80, command=self.edit_item).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="🌐 URLを開く", width=110, command=self.open_url).pack(side="left")
+        ctk.CTkButton(bar, text="URLを開く", width=110, command=self.open_url).pack(side="left")
         ctk.CTkButton(bar, text="削除", width=80, fg_color="#c0392b", hover_color="#962d22",
                       command=self.delete_item).pack(side="left", padx=8)
         self.count = ctk.CTkLabel(bar, text="")
@@ -452,6 +468,7 @@ class App(ctk.CTk):
         """mode: system / light / dark"""
         ctk.set_appearance_mode(mode)
         self.settings["theme"] = mode
+        self.theme_var.set(mode)
         save_settings(self.settings)
         self.after(50, self.apply_tree_theme)
 
@@ -514,7 +531,7 @@ class App(ctk.CTk):
 
         bf = ctk.CTkFrame(dlg, fg_color="transparent")
         bf.grid(row=5, column=0, columnspan=2, padx=16, pady=8, sticky="w")
-        ctk.CTkButton(bf, text="＋ フォルダ追加", width=120, command=add_folder).pack(side="left")
+        ctk.CTkButton(bf, text="フォルダ追加", width=120, command=add_folder).pack(side="left")
         ctk.CTkButton(bf, text="再スキャン", width=100, command=self.start_scan).pack(side="left", padx=8)
         render()
         ctk.CTkButton(dlg, text="閉じる", width=90, command=dlg.destroy).grid(
@@ -678,13 +695,6 @@ class App(ctk.CTk):
             return
         self.commit()
         messagebox.showinfo("インポート", f"{n} 件追加しました（重複はスキップ）。")
-
-    def show_export_menu(self):
-        m = tk.Menu(self, tearoff=0)
-        m.add_command(label="JSON で保存", command=lambda: self.do_export(False))
-        m.add_command(label="CSV で保存", command=lambda: self.do_export(True))
-        b = self.export_btn
-        m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
 
     def do_export(self, csv_mode):
         ext = ".csv" if csv_mode else ".json"
