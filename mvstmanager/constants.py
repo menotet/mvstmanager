@@ -12,6 +12,7 @@ MAX_BACKUPS = 10
 # 設定(アプリ側)
 CONFIG_DIR = PROJECT_ROOT / "config"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
+EULA_STATE_FILE = CONFIG_DIR / "eula.json"  # 同意状態のみ保存
 LEGACY_SETTINGS_FILE = DATA_DIR / "settings.json"  # 旧保存先 (初回のみ移行)
 
 TYPES = ["VST音源", "VSTエフェクト", "Sample"]

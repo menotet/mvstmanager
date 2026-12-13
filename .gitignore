@@ -10,4 +10,5 @@ wheels/
 .venv
 
 # Local settings
-config/
+config/settings.json
+config/eula.json

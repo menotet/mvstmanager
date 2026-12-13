@@ -8,6 +8,7 @@ import customtkinter as ctk
 from .bulk_dialog import BulkAddDialog
 from .constants import COLUMNS, STATUSES, TYPES
 from .edit_dialog import EditDialog
+from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
 from .menubar import build_menubar
 from .scanner import install_state, scan_async
@@ -38,7 +39,14 @@ class App(ctk.CTk):
         self._build_table()
         self._build_footer()
         self.refresh()
-        self.after(300, self.start_scan)
+        self.after(100, self._eula_gate)
+
+    def _eula_gate(self):
+        """初回起動時は使用許諾を表示。同意しなければ終了。"""
+        if ensure_eula_accepted(self):
+            self.start_scan()
+        else:
+            self.destroy()
 
     # ---------- UI ----------
     def _build_filters(self):
