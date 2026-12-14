@@ -22,20 +22,7 @@ TYPE_ALIASES = {"vst": "VST Instrument", "vsti": "VST Instrument", "instrument":
                 "effect": "VST Effect", "fx": "VST Effect"}
 STATUSES = ["Owned", "Wishlist"]
 ACQUISITIONS = ["Purchased", "Limited-time free", "Free"]
-# カテゴリ・音楽ジャンルは自由入力。入力欄の候補 (英語の正本, 日本語表示)
-CATEGORY_PAIRS = [
-    ("Synth", "シンセ"), ("Drums", "ドラム"), ("Piano/Keys", "ピアノ/鍵盤"), ("Guitar/Bass", "ギター/ベース"),
-    ("Vocals", "ボーカル"), ("EQ", "EQ"), ("Compressor/Dynamics", "コンプ/ダイナミクス"),
-    ("Reverb/Delay", "リバーブ/ディレイ"), ("Distortion", "ディストーション"), ("Mastering", "マスタリング"),
-    ("Utility", "ユーティリティ"), ("Loops", "ループ"), ("One-shots", "ワンショット")]
-GENRE_PAIRS = [
-    ("EDM", "EDM"), ("House", "ハウス"), ("Techno", "テクノ"), ("Trance", "トランス"),
-    ("Drum & Bass", "ドラムンベース"), ("Dubstep", "ダブステップ"), ("Hip-hop", "ヒップホップ"), ("Trap", "トラップ"),
-    ("R&B", "R&B"), ("Pop", "ポップ"), ("Rock", "ロック"), ("Metal", "メタル"), ("Jazz", "ジャズ"),
-    ("Funk", "ファンク"), ("Lo-fi", "ローファイ"), ("Ambient", "アンビエント"),
-    ("Cinematic", "シネマティック"), ("World", "ワールド"), ("Orchestral", "オーケストラ")]
-CATEGORY_PRESETS = [en for en, _ in CATEGORY_PAIRS]
-GENRE_PRESETS = [en for en, _ in GENRE_PAIRS]
+# カテゴリ・音楽ジャンルは自由入力(標準の候補は持たず、入力済みの値だけを候補に出す)
 FIELDS = ["name", "vendor", "site", "bundle", "type", "category", "genre", "acquisition", "status", "purchase_date", "url", "memo"]
 COLUMNS = [  # key, 幅 (見出しは i18n の col.<key>)
     ("name", 220),

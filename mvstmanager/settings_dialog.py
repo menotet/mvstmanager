@@ -7,11 +7,12 @@ from .constants import DATA_DIR
 from .i18n import t
 from .settings import save_settings
 from .ui import Choice, Dialog
+from .values_dialog import ValuesDialog
 
 
 class SettingsDialog(Dialog):
     def __init__(self, app):
-        super().__init__(app, t("set.title"), "500x420")
+        super().__init__(app, t("set.title"), "500x470")
         self.app = app
         self.columnconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
@@ -29,6 +30,10 @@ class SettingsDialog(Dialog):
         ttk.Label(self, text=str(DATA_DIR), style="Muted.TLabel", wraplength=440, justify="left").grid(
             row=2, column=0, columnspan=2, padx=16, sticky="w")
 
+        ttk.Label(self, text=t("set.values")).grid(row=7, column=0, padx=16, pady=8, sticky="w")
+        ttk.Button(self, text=t("set.values_btn"), command=lambda: ValuesDialog(self.app)).grid(
+            row=7, column=1, padx=16, sticky="e")
+
         ttk.Label(self, text=t("set.scan")).grid(row=3, column=0, columnspan=2, padx=16, pady=(16, 4), sticky="w")
         self.paths_frame = ttk.Frame(self)
         self.paths_frame.grid(row=4, column=0, columnspan=2, padx=16, sticky="ew")
@@ -39,7 +44,7 @@ class SettingsDialog(Dialog):
         ttk.Button(bf, text=t("set.add_folder"), command=self.add_folder).pack(side="left")
         ttk.Button(bf, text=t("set.rescan"), command=app.start_scan).pack(side="left", padx=8)
         self.render_paths()
-        ttk.Button(self, text=t("set.close"), command=self.destroy).grid(row=6, column=0, columnspan=2, pady=16)
+        ttk.Button(self, text=t("set.close"), command=self.destroy).grid(row=8, column=0, columnspan=2, pady=16)
 
     def _on_theme(self, names):
         def cb(shown):

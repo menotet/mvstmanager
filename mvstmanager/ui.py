@@ -1,6 +1,11 @@
 """標準 tkinter/ttk だけで作る軽量UIの共通部品 (テーマ・ダイアログ・選択ボタン等)"""
+import calendar
+import re
 import tkinter as tk
+from datetime import date, datetime
 from tkinter import ttk
+
+from .i18n import get_lang, t
 
 FONT = ("Yu Gothic UI", 10)
 
@@ -129,3 +134,98 @@ class ScrollFrame(ttk.Frame):
 
     def _wheel(self, e):
         self.canvas.yview_scroll(-1 * (e.delta // 120), "units")
+
+
+def parse_date(text: str) -> str | None:
+    """ゆるい日付入力を YYYY-MM-DD に直す。空文字は "" 、解釈できなければ None。
+    対応例: 2026-12-14 / 2026/12/14 / 2026.12.14 / 20261214 / 2026年12月14日 / 12/14 (今年)"""
+    s = text.strip().translate(str.maketrans("０１２３４５６７８９－／．", "0123456789-/."))
+    if not s:
+        return ""
+    s = s.replace("年", "-").replace("月", "-").replace("日", "")
+    nums = re.findall(r"\d+", s)
+    try:
+        if len(nums) == 1 and len(nums[0]) == 8:
+            y, m, d = int(nums[0][:4]), int(nums[0][4:6]), int(nums[0][6:])
+        elif len(nums) == 3 and len(nums[0]) == 4:
+            y, m, d = map(int, nums)
+        elif len(nums) == 2:  # 月/日 → 今年
+            y, (m, d) = date.today().year, map(int, nums)
+        else:
+            return None
+        return date(y, m, d).isoformat()
+    except ValueError:
+        return None
+
+
+class DateField(ttk.Frame):
+    """日付入力: ゆるい書式で入力 + 「今日」ボタン + カレンダー選択"""
+
+    def __init__(self, parent, value: str = ""):
+        super().__init__(parent)
+        self.var = tk.StringVar(value=value)
+        self.entry = ttk.Entry(self, textvariable=self.var, width=14)
+        self.entry.pack(side="left")
+        ttk.Button(self, text="\U0001F4C5", width=3, command=self.open_calendar).pack(side="left", padx=(4, 0))
+        ttk.Button(self, text=t("btn.today"), command=lambda: self.var.set(date.today().isoformat())).pack(
+            side="left", padx=(4, 0))
+        ttk.Button(self, text="✕", width=3, command=lambda: self.var.set("")).pack(side="left", padx=(4, 0))
+        self.entry.bind("<FocusOut>", lambda e: self._normalize())
+
+    def _normalize(self):
+        d = parse_date(self.var.get())
+        if d is not None:
+            self.var.set(d)
+
+    def value(self) -> str | None:
+        """正規化した日付。空なら ""、解釈できなければ None"""
+        return parse_date(self.var.get())
+
+    def open_calendar(self):
+        CalendarPopup(self.winfo_toplevel(), self, parse_date(self.var.get()) or date.today().isoformat())
+
+
+class CalendarPopup(Dialog):
+    def __init__(self, master, field: DateField, current: str):
+        super().__init__(master, t("cal.title"), "260x250")
+        self.field = field
+        cur = datetime.strptime(current, "%Y-%m-%d").date()
+        self.year, self.month, self.selected = cur.year, cur.month, cur
+        self.bind("<Escape>", lambda e: self.destroy())
+        head = ttk.Frame(self)
+        head.pack(fill="x", padx=8, pady=(8, 4))
+        ttk.Button(head, text="◀", width=3, command=lambda: self.shift(-1)).pack(side="left")
+        ttk.Button(head, text="▶", width=3, command=lambda: self.shift(1)).pack(side="right")
+        self.title_lbl = ttk.Label(head, anchor="center")
+        self.title_lbl.pack(fill="x", expand=True)
+        self.grid_frame = ttk.Frame(self)
+        self.grid_frame.pack(padx=8, pady=4)
+        self.render()
+        x, y = field.winfo_rootx(), field.winfo_rooty() + field.winfo_height() + 4
+        self.geometry(f"+{x}+{y}")
+
+    def shift(self, delta: int):
+        m = self.month - 1 + delta
+        self.year, self.month = self.year + m // 12, m % 12 + 1
+        self.render()
+
+    def render(self):
+        for w in self.grid_frame.winfo_children():
+            w.destroy()
+        ja = get_lang() == "ja"
+        self.title_lbl.configure(text=f"{self.year}年{self.month}月" if ja else f"{calendar.month_name[self.month]} {self.year}")
+        for c, name in enumerate("日月火水木金土" if ja else ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]):
+            ttk.Label(self.grid_frame, text=name, width=4, anchor="center", style="Muted.TLabel").grid(row=0, column=c)
+        today = date.today()
+        for r, week in enumerate(calendar.Calendar(firstweekday=6).monthdayscalendar(self.year, self.month), 1):
+            for c, day in enumerate(week):
+                if not day:
+                    continue
+                d = date(self.year, self.month, day)
+                style = "Danger.TButton" if d == self.selected else "TButton"
+                ttk.Button(self.grid_frame, text=("·" if d == today else "") + str(day), width=3, style=style,
+                           command=lambda d=d: self.pick(d)).grid(row=r, column=c, padx=1, pady=1)
+
+    def pick(self, d: date):
+        self.field.var.set(d.isoformat())
+        self.destroy()

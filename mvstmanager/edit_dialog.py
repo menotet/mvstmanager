@@ -1,13 +1,13 @@
 """項目の追加/編集ダイアログ"""
 import threading
 import tkinter as tk
-from datetime import datetime
 from tkinter import messagebox, ttk
 
 from .constants import ACQUISITIONS, STATUSES, TYPES
 from .fetcher import fetch_page_info
 from .i18n import canon, disp_list, t, tv
-from .ui import Choice, Dialog, text_widget
+from .ui import Choice, DateField, Dialog, text_widget
+from .values_dialog import all_values
 
 
 class EditDialog(Dialog):
@@ -19,8 +19,8 @@ class EditDialog(Dialog):
         self.columnconfigure(1, weight=1)
 
         self.name = self._entry(0, t("f.name_req"), "name")
-        self.vendor = self._entry(1, t("col.vendor"), "vendor")
-        self.site = self._entry(2, t("col.site"), "site")
+        self.vendor = self._combo(1, t("col.vendor"), "vendor", master)
+        self.site = self._combo(2, t("col.site"), "site", master)
         self.bundle = ttk.Combobox(self, values=master.bundle_choices())
         self.bundle.set(self.item.get("bundle", ""))
         self._row(3, t("col.bundle"), self.bundle)
@@ -41,8 +41,11 @@ class EditDialog(Dialog):
         self.status = Choice(self, disp_list(STATUSES))
         self.status.set(tv(self.item.get("status", STATUSES[0])))
         self._row(8, t("col.status"), self.status)
-        self.date = self._entry(9, t("col.purchase_date"), "purchase_date")
-        ttk.Label(self, text=t("f.date_ph"), style="Muted.TLabel").grid(row=9, column=2, padx=(0, 12))
+        date_box = ttk.Frame(self)
+        self.date = DateField(date_box, self.item.get("purchase_date", ""))
+        self.date.pack(anchor="w")
+        ttk.Label(date_box, text=t("f.date_hint"), style="Muted.TLabel").pack(anchor="w")
+        self._row(9, t("col.purchase_date"), date_box)
 
         url_row = ttk.Frame(self)
         url_row.columnconfigure(0, weight=1)
@@ -72,6 +75,12 @@ class EditDialog(Dialog):
     def _row(self, r, label, widget):
         ttk.Label(self, text=label).grid(row=r, column=0, padx=(16, 8), pady=5, sticky="ne")
         widget.grid(row=r, column=1, padx=(0, 16), pady=5, sticky="ew")
+
+    def _combo(self, r, label, key, master):
+        c = ttk.Combobox(self, values=all_values(master, key))
+        c.set(self.item.get(key, ""))
+        self._row(r, label, c)
+        return c
 
     def _entry(self, r, label, key):
         e = ttk.Entry(self)
@@ -122,13 +131,10 @@ class EditDialog(Dialog):
         if not name:
             messagebox.showwarning(t("err.input"), t("err.name"), parent=self)
             return
-        date = self.date.get().strip()
-        if date:
-            try:
-                datetime.strptime(date, "%Y-%m-%d")
-            except ValueError:
-                messagebox.showwarning(t("err.input"), t("err.date"), parent=self)
-                return
+        date = self.date.value()
+        if date is None:
+            messagebox.showwarning(t("err.input"), t("err.date"), parent=self)
+            return
         url = self.url.get().strip()
         if url and not url.lower().startswith(("http://", "https://")):
             messagebox.showwarning(t("err.input"), t("err.url"), parent=self)

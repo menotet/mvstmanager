@@ -4,8 +4,6 @@
 """
 import ctypes
 
-from .constants import CATEGORY_PAIRS, GENRE_PAIRS
-
 LANGS = {"ja": "日本語", "en": "English"}
 _lang = "ja"
 
@@ -15,7 +13,6 @@ VALUES_JA = {
     "Owned": "所有済み", "Wishlist": "ウィッシュリスト",
     "Purchased": "購入", "Limited-time free": "期間限定無料", "Free": "無料",
     "✔ Installed": "✔ 導入済", "Not installed": "未導入",
-    **dict(CATEGORY_PAIRS), **dict(GENRE_PAIRS),
 }
 # 日本語表記 → 正本 (旧データ・CSV の読み込み用)
 _JA_TO_CANON = {ja: en for en, ja in VALUES_JA.items() if ja != en}
@@ -71,7 +68,10 @@ _S = {
     "fetch.none": ("反映できる情報がないか、既に入力済みです。", "Nothing to fill in, or fields are already filled."),
     "err.input": ("入力エラー", "Input error"),
     "err.name": ("名前は必須です。", "Name is required."),
-    "err.date": ("購入日は YYYY-MM-DD 形式で入力してください。", "Enter the purchase date as YYYY-MM-DD."),
+    "err.date": ("購入日を読み取れません。例: 2026-12-14 / 2026/12/14 / 20261214",
+                 "Could not read the purchase date. Examples: 2026-12-14 / 2026/12/14 / 20261214"),
+    "btn.today": ("今日", "Today"), "cal.title": ("日付を選択", "Pick a date"),
+    "f.date_hint": ("2026-12-14 / 2026/12/14 / 20261214 など", "e.g. 2026-12-14 / 2026/12/14 / 20261214"),
     "err.url": ("URLは http:// または https:// で始めてください。", "The URL must start with http:// or https://."),
     # --- 一括追加ダイアログ ---
     "bd.title": ("管理サイトから一括追加", "Bulk add from a site"),
@@ -104,6 +104,20 @@ _S = {
     "set.scan_empty": ("未設定（VST3フォルダやサンプルフォルダを追加）",
                        "None (add your VST3 or sample folders)"),
     "set.add_folder": ("フォルダ追加", "Add folder"), "set.rescan": ("再スキャン", "Rescan"),
+    "set.values": ("登録した値（カテゴリ・ジャンル等）", "Registered values (category, genre, etc.)"),
+    "set.values_btn": ("管理...", "Manage..."),
+    "val.title": ("登録した値の管理", "Manage registered values"),
+    "val.intro": ("入力欄の候補になる値を、追加・名前変更・削除できます。",
+                  "Add, rename or delete the values offered as suggestions in the input fields."),
+    "val.list": ("リスト", "List"), "val.selected": ("選択中の値", "Selected value"),
+    "val.name": ("名前", "Name"), "val.count_col": ("件数", "Items"),
+    "val.used": ("使用中の項目: {n} 件", "Used by {n} item(s)"),
+    "val.new": ("新しい値", "New value"),
+    "val.hint": ("名前を変えると、その値を使っている項目すべてが更新されます。既にある値と同じ名前にすると統合されます。",
+                 "Renaming updates every item that uses the value. Renaming to an existing value merges them."),
+    "val.delete_title": ("削除確認", "Confirm delete"),
+    "val.delete_used": ("「{name}」を使っている {n} 件の項目の「{field}」を空にします。削除しますか？",
+                        "This will clear \"{field}\" on {n} item(s) that use \"{name}\". Delete it?"),
     "set.close": ("閉じる", "Close"),
     # --- フィルタ ---
     "flt.title": ("フィルタ", "Filter"), "flt.clear": ("すべて解除", "Clear all"), "flt.close": ("閉じる", "Close"),

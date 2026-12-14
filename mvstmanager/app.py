@@ -4,7 +4,7 @@ import webbrowser
 from tkinter import filedialog, messagebox, ttk
 
 from .bulk_dialog import BulkAddDialog
-from .constants import CATEGORY_PRESETS, COLUMNS, GENRE_PRESETS, STATUSES
+from .constants import COLUMNS, STATUSES
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
@@ -14,6 +14,7 @@ from .scanner import install_state, scan_async
 from .settings import load_settings, save_settings
 from .settings_dialog import SettingsDialog
 from .store import Store
+from .values_dialog import all_values
 from .ui import apply_theme, palette
 
 
@@ -215,17 +216,18 @@ class App(tk.Tk):
     def add_item(self):
         EditDialog(self, None, self._add_done)
 
+    def _choices(self, key: str) -> list[str]:
+        """入力欄の候補: 手動登録した値 + これまでに入力された値 (標準の候補は持たない)"""
+        return all_values(self, key)
+
     def genre_choices(self) -> list[str]:
-        used = {i["genre"] for i in self.store.items if i["genre"]}
-        return GENRE_PRESETS + sorted(used - set(GENRE_PRESETS), key=str.lower)
+        return self._choices("genre")
 
     def bundle_choices(self) -> list[str]:
-        return sorted({i["bundle"] for i in self.store.items if i["bundle"]}, key=str.lower)
+        return all_values(self, "bundle")
 
     def category_choices(self) -> list[str]:
-        """入力欄の候補: 既定 + 登録済みカテゴリ"""
-        used = {i["category"] for i in self.store.items if i["category"]}
-        return CATEGORY_PRESETS + sorted(used - set(CATEGORY_PRESETS), key=str.lower)
+        return self._choices("category")
 
     def _bulk_dialog(self, bundle_mode: bool):
         # 選択中の項目があれば、そのサイト・メーカー等を初期値にする
