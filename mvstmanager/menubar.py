@@ -27,6 +27,11 @@ def build_menubar(app) -> tuple[tk.StringVar, tk.StringVar]:
     m_edit.add_command(label=t("menu.delete"), command=app.delete_item)
     mb.add_cascade(label=t("menu.edit"), menu=m_edit)
 
+    m_view = tk.Menu(mb, tearoff=0)
+    m_view.add_command(label=t("menu.columns") + "...", command=app.open_columns)
+    m_view.add_checkbutton(label=t("menu.inspector"), variable=app.inspector_var, command=app.toggle_inspector)
+    mb.add_cascade(label=t("menu.view"), menu=m_view)
+
     m_set = tk.Menu(mb, tearoff=0)
     m_theme = tk.Menu(m_set, tearoff=0)
     theme_var = tk.StringVar(value=app.settings.get("theme", "system"))

@@ -8,6 +8,8 @@ from .constants import COLUMNS, STATUSES
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
+from .columns_popup import ColumnsPopup
+from .inspector import Inspector
 from .i18n import detect_lang, set_lang, t, tv
 from .menubar import build_menubar
 from .scanner import install_state, scan_async
@@ -35,8 +37,15 @@ class App(tk.Tk):
         # 項目ごとのフィルタ: 空集合 = 絞り込みなし
         self.filters: dict[str, set[str]] = {key: set() for key, _, _ in SECTIONS}
         self._filter_win = None
+        self._columns_win = None
         self._dl_cache: dict[tuple[str, str], str] = {}  # (名前, メーカー) → 導入状態
         self._search_job = None
+        # 表示する列 (name は常に表示) と詳細パネルの表示状態。設定から復元する
+        saved_cols = self.settings.get("columns")
+        self.col_vars = {k: tk.BooleanVar(value=saved_cols is None or k in saved_cols)
+                         for k, _ in COLUMNS if k != "name"}
+        self.inspector_var = tk.BooleanVar(value=self.settings.get("inspector", True))
+        self.inspector: Inspector | None = None
 
         self._build_ui()
         self.deiconify()
@@ -51,8 +60,9 @@ class App(tk.Tk):
 
     def rebuild_ui(self):
         """言語・テーマの変更を反映するため、画面を作り直す"""
-        if self._filter_win is not None and self._filter_win.winfo_exists():
-            self._filter_win.destroy()
+        for win in (self._filter_win, self._columns_win):
+            if win is not None and win.winfo_exists():
+                win.destroy()
         q = self.q.get()
         for w in self.winfo_children():
             if not isinstance(w, tk.Toplevel):
@@ -83,6 +93,8 @@ class App(tk.Tk):
         ttk.Entry(bar, textvariable=self.q, width=36).pack(side="left", padx=(6, 0))
         self.filter_btn = ttk.Button(bar, text=t("filter") + " ▾", command=self.open_filter)
         self.filter_btn.pack(side="left", padx=(8, 0))
+        self.columns_btn = ttk.Button(bar, text=t("btn.columns") + " ▾", command=self.open_columns_from_button)
+        self.columns_btn.pack(side="left", padx=(6, 0))
         ttk.Label(bar, text=t("search_hint"), style="Muted.TLabel").pack(side="left", padx=12)
 
     def _on_search(self):
@@ -101,9 +113,43 @@ class App(tk.Tk):
         n = sum(len(s) for s in self.filters.values())
         self.filter_btn.configure(text=f"{t('filter')} ({n}) ▾" if n else f"{t('filter')} ▾")
 
+    # ---------- 列の表示切替 / 詳細パネル ----------
+    def open_columns(self, anchor=None):
+        """列の選択ポップアップ。もう一度呼ぶと閉じる"""
+        if self._columns_win is not None and self._columns_win.winfo_exists():
+            self._columns_win.destroy()
+            return
+        self._columns_win = ColumnsPopup(self, anchor)
+
+    def open_columns_from_button(self):
+        self.open_columns(self.columns_btn)
+
+    def visible_columns(self) -> list[str]:
+        return [k for k, _ in COLUMNS if k == "name" or self.col_vars[k].get()]
+
+    def apply_columns(self):
+        self.tree.configure(displaycolumns=self.visible_columns())
+        self.settings["columns"] = self.visible_columns()
+        save_settings(self.settings)
+
+    def toggle_inspector(self):
+        self.settings["inspector"] = self.inspector_var.get()
+        save_settings(self.settings)
+        self.after(10, self.rebuild_ui)
+
+    def update_inspector(self):
+        if self.inspector is not None:
+            self.inspector.show(self.selected())
+
     def _build_table(self):
-        wrap = ttk.Frame(self)
-        wrap.pack(fill="both", expand=True, padx=12, pady=6)
+        outer = ttk.PanedWindow(self, orient="horizontal")
+        outer.pack(fill="both", expand=True, padx=12, pady=6)
+        wrap = ttk.Frame(outer)
+        outer.add(wrap, weight=1)
+        self.inspector = None
+        if self.inspector_var.get():
+            self.inspector = Inspector(outer, self)
+            outer.add(self.inspector, weight=0)
         self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
         for key, w in COLUMNS:
             self.tree.heading(key, text=t(f"col.{key}"), command=lambda k=key: self.sort_by(k))
@@ -112,6 +158,8 @@ class App(tk.Tk):
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
+        self.tree.configure(displaycolumns=self.visible_columns())
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_inspector())
         self.tree.bind("<Double-1>", lambda e: self.edit_item())
         self.tree.bind("<Return>", lambda e: self.edit_item())
         self.tree.bind("<Delete>", lambda e: self.delete_item())
@@ -187,6 +235,7 @@ class App(tk.Tk):
         return out
 
     def refresh(self):
+        prev = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         rows = self.visible()
         for i in rows:
@@ -196,6 +245,9 @@ class App(tk.Tk):
         for key, _ in COLUMNS:
             mark = (" ▼" if self.sort_rev else " ▲") if key == self.sort_key else ""
             self.tree.heading(key, text=t(f"col.{key}") + mark)
+        if prev and self.tree.exists(prev[0]):
+            self.tree.selection_set(prev[0])  # 再描画しても選択を保つ
+        self.update_inspector()
         self.count.configure(text=t("count", n=len(rows), total=len(self.store.items)))
         self._update_filter_label()
 

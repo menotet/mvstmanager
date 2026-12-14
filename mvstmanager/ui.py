@@ -53,8 +53,11 @@ def apply_theme(root: tk.Misc, mode: str):
     s.configure("TCombobox", fieldbackground=p["field"], background=p["btn"], foreground=p["fg"],
                 arrowcolor=p["fg"], insertcolor=p["fg"])
     s.map("TCombobox", fieldbackground=[("readonly", p["field"])], foreground=[("readonly", p["fg"])])
-    s.configure("TCheckbutton", background=p["bg"], foreground=p["fg"])
-    s.configure("TRadiobutton", background=p["bg"], foreground=p["fg"])
+    for w in ("TCheckbutton", "TRadiobutton"):  # チェック/選択の印は常に見えるよう、背景と印の色を明示
+        s.configure(w, background=p["bg"], foreground=p["fg"], indicatorbackground=p["field"],
+                    indicatorforeground=p["fg"], indicatorcolor=p["field"])
+        s.map(w, indicatorcolor=[("selected", p["sel"]), ("!selected", p["field"])],
+              indicatorforeground=[("selected", "#ffffff"), ("!selected", p["fg"])])
     s.map("TCheckbutton", background=[("active", p["bg"])])
     s.map("TRadiobutton", background=[("active", p["bg"])])
     s.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["fg"],
