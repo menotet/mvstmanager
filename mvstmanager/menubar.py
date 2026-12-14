@@ -20,6 +20,7 @@ def build_menubar(app) -> tuple[tk.StringVar, tk.StringVar]:
     m_edit = tk.Menu(mb, tearoff=0)
     m_edit.add_command(label=t("menu.add"), command=app.add_item)
     m_edit.add_command(label=t("menu.bulk_add"), command=app.bulk_add)
+    m_edit.add_command(label=t("menu.bundle_add"), command=app.bundle_add)
     m_edit.add_command(label=t("menu.edit_item"), command=app.edit_item)
     m_edit.add_command(label=t("menu.open_url"), command=app.open_url)
     m_edit.add_separator()

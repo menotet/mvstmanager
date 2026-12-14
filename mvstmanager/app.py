@@ -3,8 +3,6 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
 
-import customtkinter as ctk
-
 from .bulk_dialog import BulkAddDialog
 from .constants import CATEGORY_PRESETS, COLUMNS, GENRE_PRESETS, STATUSES
 from .edit_dialog import EditDialog
@@ -16,15 +14,16 @@ from .scanner import install_state, scan_async
 from .settings import load_settings, save_settings
 from .settings_dialog import SettingsDialog
 from .store import Store
+from .ui import apply_theme, palette
 
 
-class App(ctk.CTk):
+class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        self.withdraw()  # 初期描画の間は隠してちらつきを防ぐ
         self.settings = load_settings()
         set_lang(self.settings.get("lang") or detect_lang())
-        ctk.set_appearance_mode(self.settings.get("theme", "system"))
-        ctk.set_default_color_theme("blue")
+        apply_theme(self, self.settings.get("theme", "system"))
         self.title("VST & Sample Manager")
         self.geometry("1100x640")
         self.minsize(820, 420)
@@ -35,8 +34,11 @@ class App(ctk.CTk):
         # 項目ごとのフィルタ: 空集合 = 絞り込みなし
         self.filters: dict[str, set[str]] = {key: set() for key, _, _ in SECTIONS}
         self._filter_win = None
+        self._dl_cache: dict[tuple[str, str], str] = {}  # (名前, メーカー) → 導入状態
+        self._search_job = None
 
         self._build_ui()
+        self.deiconify()
         self.after(100, self._eula_gate)
 
     def _build_ui(self):
@@ -46,19 +48,22 @@ class App(ctk.CTk):
         self._build_footer()
         self.refresh()
 
-    def set_language(self, lang: str):
-        """表示言語を切り替え、画面を作り直す"""
-        set_lang(lang)
-        self.settings["lang"] = lang
-        save_settings(self.settings)
+    def rebuild_ui(self):
+        """言語・テーマの変更を反映するため、画面を作り直す"""
         if self._filter_win is not None and self._filter_win.winfo_exists():
             self._filter_win.destroy()
         q = self.q.get()
         for w in self.winfo_children():
-            if not isinstance(w, ctk.CTkToplevel):
+            if not isinstance(w, tk.Toplevel):
                 w.destroy()
         self._build_ui()
         self.q.set(q)
+
+    def set_language(self, lang: str):
+        set_lang(lang)
+        self.settings["lang"] = lang
+        save_settings(self.settings)
+        self.after(10, self.rebuild_ui)
 
     def _eula_gate(self):
         """初回起動時は使用許諾を表示。同意しなければ終了。"""
@@ -69,14 +74,21 @@ class App(ctk.CTk):
 
     # ---------- UI ----------
     def _build_filters(self):
-        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar = ttk.Frame(self)
         bar.pack(fill="x", padx=12, pady=(10, 4))
-        self.q = ctk.StringVar()
-        self.q.trace_add("write", lambda *_: self.refresh())
-        ctk.CTkEntry(bar, textvariable=self.q, width=260,
-                     placeholder_text=t("search_ph")).pack(side="left")
-        self.filter_btn = ctk.CTkButton(bar, text=t("filter") + " ▾", width=100, command=self.open_filter)
+        ttk.Label(bar, text=t("search")).pack(side="left")
+        self.q = tk.StringVar()
+        self.q.trace_add("write", lambda *_: self._on_search())
+        ttk.Entry(bar, textvariable=self.q, width=36).pack(side="left", padx=(6, 0))
+        self.filter_btn = ttk.Button(bar, text=t("filter") + " ▾", command=self.open_filter)
         self.filter_btn.pack(side="left", padx=(8, 0))
+        ttk.Label(bar, text=t("search_hint"), style="Muted.TLabel").pack(side="left", padx=12)
+
+    def _on_search(self):
+        """入力のたびに全再描画しないよう、少し待ってからまとめて反映"""
+        if self._search_job:
+            self.after_cancel(self._search_job)
+        self._search_job = self.after(150, self.refresh)
 
     def open_filter(self):
         if self._filter_win is not None and self._filter_win.winfo_exists():
@@ -89,62 +101,45 @@ class App(ctk.CTk):
         self.filter_btn.configure(text=f"{t('filter')} ({n}) ▾" if n else f"{t('filter')} ▾")
 
     def _build_table(self):
-        wrap = ctk.CTkFrame(self, corner_radius=8)
-        wrap.pack(fill="both", expand=True, padx=16, pady=6)
-        self.style = ttk.Style()
-        self.style.theme_use("clam")
+        wrap = ttk.Frame(self)
+        wrap.pack(fill="both", expand=True, padx=12, pady=6)
         self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
         for key, w in COLUMNS:
             self.tree.heading(key, text=t(f"col.{key}"), command=lambda k=key: self.sort_by(k))
             self.tree.column(key, width=w, minwidth=50)
-        sb = ctk.CTkScrollbar(wrap, command=self.tree.yview)
+        sb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
-        self.tree.pack(side="left", fill="both", expand=True, padx=(6, 0), pady=6)
-        sb.pack(side="right", fill="y", padx=4, pady=6)
+        self.tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
         self.tree.bind("<Double-1>", lambda e: self.edit_item())
         self.tree.bind("<Return>", lambda e: self.edit_item())
         self.tree.bind("<Delete>", lambda e: self.delete_item())
         self.bind("<Control-v>", self.on_paste)
-        self.apply_tree_theme()
+        self.tree.tag_configure("wish", foreground=palette()["muted"])
 
     def _build_footer(self):
-        bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.pack(fill="x", padx=16, pady=(6, 14))
-        ctk.CTkButton(bar, text=t("btn.add"), width=80, command=self.add_item).pack(side="left")
-        ctk.CTkButton(bar, text=t("btn.bulk_add"), width=100, command=self.bulk_add).pack(side="left", padx=(8, 0))
-        ctk.CTkButton(bar, text=t("btn.edit"), width=80, command=self.edit_item).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text=t("btn.open_url"), width=110, command=self.open_url).pack(side="left")
-        ctk.CTkButton(bar, text=t("btn.delete"), width=80, fg_color="#c0392b", hover_color="#962d22",
-                      command=self.delete_item).pack(side="left", padx=8)
-        self.count = ctk.CTkLabel(bar, text="")
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", padx=12, pady=(6, 12))
+        for key, cmd in (("btn.add", self.add_item), ("btn.bulk_add", self.bulk_add),
+                         ("btn.bundle_add", self.bundle_add), ("btn.edit", self.edit_item),
+                         ("btn.open_url", self.open_url)):
+            ttk.Button(bar, text=t(key), command=cmd).pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text=t("btn.delete"), style="Danger.TButton", command=self.delete_item).pack(side="left")
+        self.count = ttk.Label(bar, text="")
         self.count.pack(side="right")
-        self.scan_label = ctk.CTkLabel(bar, text="", text_color="gray")
+        self.scan_label = ttk.Label(bar, text="", style="Muted.TLabel")
         self.scan_label.pack(side="right", padx=16)
 
     # ---------- settings / theme ----------
     def set_theme(self, mode):
         """mode: system / light / dark"""
-        ctk.set_appearance_mode(mode)
         self.settings["theme"] = mode
-        self.theme_var.set(mode)
         save_settings(self.settings)
-        self.after(50, self.apply_tree_theme)
+        apply_theme(self, mode)
+        self.after(10, self.rebuild_ui)  # メニューの実行中に自分自身を壊さないよう少し遅らせる
 
     def open_settings(self):
         SettingsDialog(self)
-
-    def apply_tree_theme(self):
-        dark = ctk.get_appearance_mode() == "Dark"
-        bg, fg, sel, head = ("#2b2b2b", "#e6e6e6", "#1f6aa5", "#3a3a3a") if dark else \
-                            ("#ffffff", "#1a1a1a", "#3b8ed0", "#e5e5e5")
-        s = self.style
-        s.configure("Treeview", background=bg, fieldbackground=bg, foreground=fg,
-                    rowheight=30, borderwidth=0, font=("Yu Gothic UI", 10))
-        s.map("Treeview", background=[("selected", sel)], foreground=[("selected", "#ffffff")])
-        s.configure("Treeview.Heading", background=head, foreground=fg, relief="flat",
-                    font=("Yu Gothic UI", 10, "bold"))
-        s.map("Treeview.Heading", background=[("active", head)])
-        self.tree.tag_configure("wish", foreground="#8a8a8a" if dark else "#777777")
 
     # ---------- 導入済み判定 ----------
     def start_scan(self):
@@ -153,6 +148,7 @@ class App(ctk.CTk):
         gen = self.scan_gen
         if not paths:
             self.scan_blob = None
+            self._dl_cache.clear()
             self.scan_label.configure(text="")
             self.refresh()
             return
@@ -163,12 +159,16 @@ class App(ctk.CTk):
         if gen != self.scan_gen:
             return  # 新しいスキャンが始まっている
         self.scan_blob = blob
+        self._dl_cache.clear()
         self.scan_label.configure(text=t("scanned", n=n_paths))
         self.refresh()
 
     def cell(self, item: dict, key: str) -> str:
         if key == "dl":
-            return install_state(self.scan_blob, item["name"], item["vendor"])
+            k = (item["name"], item["vendor"])
+            if k not in self._dl_cache:
+                self._dl_cache[k] = install_state(self.scan_blob, *k)
+            return self._dl_cache[k]
         return item[key]
 
     # ---------- 一覧 ----------
@@ -179,7 +179,7 @@ class App(ctk.CTk):
         for i in self.store.items:
             if any(self.cell(i, k) not in vals for k, vals in active.items()):
                 continue
-            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["category"], i["genre"], i["memo"], i["type"])).lower():
+            if q and q not in " ".join((i["name"], i["vendor"], i["site"], i["bundle"], i["category"], i["genre"], i["memo"], i["type"])).lower():
                 continue
             out.append(i)
         out.sort(key=lambda i: self.cell(i, self.sort_key).lower(), reverse=self.sort_rev)
@@ -219,22 +219,35 @@ class App(ctk.CTk):
         used = {i["genre"] for i in self.store.items if i["genre"]}
         return GENRE_PRESETS + sorted(used - set(GENRE_PRESETS), key=str.lower)
 
+    def bundle_choices(self) -> list[str]:
+        return sorted({i["bundle"] for i in self.store.items if i["bundle"]}, key=str.lower)
+
     def category_choices(self) -> list[str]:
         """入力欄の候補: 既定 + 登録済みカテゴリ"""
         used = {i["category"] for i in self.store.items if i["category"]}
         return CATEGORY_PRESETS + sorted(used - set(CATEGORY_PRESETS), key=str.lower)
 
-    def bulk_add(self):
-        # 選択中の項目があれば、そのサイト情報を初期値にする
+    def _bulk_dialog(self, bundle_mode: bool):
+        # 選択中の項目があれば、そのサイト・メーカー等を初期値にする
         sel = self.selected()
-        defaults = {k: sel[k] for k in ("site", "url", "vendor", "type", "category", "genre", "acquisition", "status")} if sel else None
+        keys = ("site", "url", "vendor", "type", "category", "genre", "acquisition", "status")
+        defaults = {k: sel[k] for k in keys} if sel else None
+        if defaults and not bundle_mode:
+            defaults["bundle"] = sel["bundle"]
 
         def ok(rows) -> bool:
             n = self.store.add_many(rows)
             self.commit()
-            messagebox.showinfo(t("bulk.title"), t("bulk.done", n=n, dup=len(rows) - n))
+            messagebox.showinfo(t("bd.title_bundle" if bundle_mode else "bulk.title"),
+                                t("bulk.done", n=n, dup=len(rows) - n))
             return True
-        BulkAddDialog(self, ok, defaults)
+        BulkAddDialog(self, ok, defaults, bundle_mode=bundle_mode)
+
+    def bulk_add(self):
+        self._bulk_dialog(False)
+
+    def bundle_add(self):
+        self._bulk_dialog(True)
 
     def on_paste(self, _event=None):
         """一覧画面でURLを貼り付けたら、取得して確認・編集ダイアログを開く"""

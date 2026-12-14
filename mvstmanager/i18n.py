@@ -23,7 +23,7 @@ _JA_TO_CANON = {ja: en for en, ja in VALUES_JA.items() if ja != en}
 # key: (日本語, English)
 _S = {
     # --- 列 ---
-    "col.name": ("名前", "Name"), "col.vendor": ("メーカー", "Vendor"), "col.site": ("管理サイト", "Site"),
+    "col.name": ("名前", "Name"), "col.vendor": ("メーカー", "Vendor"), "col.site": ("管理サイト", "Site"), "col.bundle": ("バンドル", "Bundle"),
     "col.type": ("種別", "Type"), "col.category": ("カテゴリ", "Category"), "col.genre": ("音楽ジャンル", "Genre"),
     "col.acquisition": ("入手", "Acquired"), "col.status": ("状態", "Status"), "col.dl": ("導入", "Installed"),
     "col.purchase_date": ("購入日", "Purchased on"), "col.url": ("URL", "URL"), "col.memo": ("メモ", "Notes"),
@@ -34,15 +34,17 @@ _S = {
     "menu.export_csv": ("CSV でエクスポート...", "Export as CSV..."),
     "menu.quit": ("終了", "Exit"),
     "menu.add": ("追加", "Add"), "menu.bulk_add": ("管理サイトから一括追加...", "Bulk add from a site..."),
+    "menu.bundle_add": ("バンドルを追加...", "Add bundle..."),
     "menu.edit_item": ("編集", "Edit"), "menu.open_url": ("URLを開く", "Open URL"), "menu.delete": ("削除", "Delete"),
     "menu.theme": ("テーマ", "Theme"), "menu.language": ("言語 / Language", "Language / 言語"),
     "menu.prefs": ("環境設定...", "Preferences..."),
     "theme.system": ("システム", "System"), "theme.light": ("ライト", "Light"), "theme.dark": ("ダーク", "Dark"),
     # --- メイン画面 ---
-    "search_ph": ("検索（名前・メーカー・サイト・カテゴリ・ジャンル・メモ）",
-                  "Search (name, vendor, site, category, genre, notes)"),
+    "search": ("検索", "Search"),
+    "search_hint": ("名前・メーカー・サイト・バンドル・カテゴリ・ジャンル・メモ",
+                    "name, vendor, site, bundle, category, genre, notes"),
     "filter": ("フィルタ", "Filter"),
-    "btn.add": ("追加", "Add"), "btn.bulk_add": ("一括追加", "Bulk add"), "btn.edit": ("編集", "Edit"),
+    "btn.add": ("追加", "Add"), "btn.bulk_add": ("一括追加", "Bulk add"), "btn.bundle_add": ("バンドル追加", "Add bundle"), "btn.edit": ("編集", "Edit"),
     "btn.open_url": ("URLを開く", "Open URL"), "btn.delete": ("削除", "Delete"),
     "count": ("{n} / {total} 件", "{n} / {total} items"),
     "scanning": ("スキャン中…", "Scanning..."),
@@ -73,6 +75,13 @@ _S = {
     "err.url": ("URLは http:// または https:// で始めてください。", "The URL must start with http:// or https://."),
     # --- 一括追加ダイアログ ---
     "bd.title": ("管理サイトから一括追加", "Bulk add from a site"),
+    "bd.title_bundle": ("バンドルを追加", "Add bundle"),
+    "bd.bundle_req": ("バンドル名 *", "Bundle name *"), "bd.bundle_opt": ("バンドル名", "Bundle name"),
+    "bd.bundle_ph": ("例: Tonal Balance Control 2 Bundle", "e.g. Tonal Balance Control 2 Bundle"),
+    "bd.bundle_ph_opt": ("このバンドルに属する場合（空欄可）", "If these belong to a bundle (optional)"),
+    "bd.names_bundle": ("バンドルに含まれる製品（1行に1件）*", "Products in the bundle (one per line) *"),
+    "bd.required_bundle": ("バンドル名と製品名は必須です。", "Bundle name and product names are required."),
+    "bd.site_opt": ("管理サイト", "Site"),
     "bd.site_req": ("管理サイト *", "Site *"), "bd.site_ph": ("例: iZotope My Products", "e.g. iZotope My Products"),
     "bd.url_ph": ("管理サイトのページURL https://...", "Site page URL https://..."),
     "bd.vendor_ph": ("全件共通（空欄可）", "Shared by all (optional)"),

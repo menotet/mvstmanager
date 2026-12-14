@@ -59,10 +59,10 @@ class Store:
 
     def add_many(self, rows: list[dict]) -> int:
         """名前+メーカーが重複するものは除いて追加し、追加件数を返す"""
-        existing = {(i["name"].lower(), i["vendor"].lower()) for i in self.items}
+        existing = {(i["name"].lower(), i["vendor"].lower(), i["bundle"].lower()) for i in self.items}
         added = 0
         for r in rows:
-            key = (r["name"].lower(), r["vendor"].lower())
+            key = (r["name"].lower(), r["vendor"].lower(), r["bundle"].lower())
             if key in existing:
                 continue
             existing.add(key)
@@ -106,14 +106,14 @@ class Store:
         else:
             data = json.loads(p.read_text(encoding="utf-8"))
             raw = data["items"] if isinstance(data, dict) else data
-        existing = {(i["name"].lower(), i["vendor"].lower()) for i in self.items}
+        existing = {(i["name"].lower(), i["vendor"].lower(), i["bundle"].lower()) for i in self.items}
         added = 0
         for r in raw:
             it = self.normalize(r)
             it["id"] = uuid.uuid4().hex
-            if not it["name"] or (it["name"].lower(), it["vendor"].lower()) in existing:
+            if not it["name"] or (it["name"].lower(), it["vendor"].lower(), it["bundle"].lower()) in existing:
                 continue
             self.items.append(it)
-            existing.add((it["name"].lower(), it["vendor"].lower()))
+            existing.add((it["name"].lower(), it["vendor"].lower(), it["bundle"].lower()))
             added += 1
         return added

@@ -36,11 +36,12 @@ GENRE_PAIRS = [
     ("Cinematic", "シネマティック"), ("World", "ワールド"), ("Orchestral", "オーケストラ")]
 CATEGORY_PRESETS = [en for en, _ in CATEGORY_PAIRS]
 GENRE_PRESETS = [en for en, _ in GENRE_PAIRS]
-FIELDS = ["name", "vendor", "site", "type", "category", "genre", "acquisition", "status", "purchase_date", "url", "memo"]
+FIELDS = ["name", "vendor", "site", "bundle", "type", "category", "genre", "acquisition", "status", "purchase_date", "url", "memo"]
 COLUMNS = [  # key, 幅 (見出しは i18n の col.<key>)
     ("name", 220),
     ("vendor", 130),
     ("site", 130),
+    ("bundle", 150),
     ("type", 110),
     ("category", 110),
     ("genre", 110),
