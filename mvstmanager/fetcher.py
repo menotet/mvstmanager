@@ -36,7 +36,7 @@ class _MetaParser(HTMLParser):
 
 
 def fetch_page_info(url: str) -> dict:
-    """URLのページから name / site / memo の候補を取得する。失敗時は例外。"""
+    """URLのページから name / site の候補を取得する。失敗時は例外。"""
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError("URLは http:// または https:// で始めてください。")
     req = urllib.request.Request(url, headers={"User-Agent": FETCH_UA, "Accept-Language": "ja,en;q=0.8"})
@@ -56,5 +56,4 @@ def fetch_page_info(url: str) -> dict:
     clean = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
     name = clean(p.meta.get("og:title") or p.title)
     site = clean(p.meta.get("og:site_name") or p.meta.get("application-name") or "")
-    memo = clean(p.meta.get("og:description") or p.meta.get("description") or "")
-    return {"name": name, "site": site, "memo": memo}
+    return {"name": name, "site": site}

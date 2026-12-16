@@ -121,9 +121,6 @@ class EditDialog(Dialog):
             if info[key] and not widget.get().strip():
                 widget.insert(0, info[key])
                 filled.append(key)
-        if info["memo"] and not self.memo.get("1.0", "end").strip():
-            self.memo.insert("1.0", info["memo"])
-            filled.append("memo")
         self.fetch_msg.configure(text=t("fetch.ok") if filled else t("fetch.none"))
 
     def submit(self):
