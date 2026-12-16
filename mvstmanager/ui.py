@@ -65,7 +65,10 @@ def apply_theme(root: tk.Misc, mode: str):
     s.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", "#ffffff")])
     s.configure("Treeview.Heading", background=p["head"], foreground=p["fg"], relief="flat")
     s.map("Treeview.Heading", background=[("active", p["head"])])
-    s.configure("TScrollbar", background=p["btn"], arrowcolor=p["fg"])
+    # つまみが溝と見分けられるよう、つまみは濃い色・溝は薄い色にする
+    s.configure("TScrollbar", background=p["border"], troughcolor=p["head"], bordercolor=p["head"],
+                arrowcolor=p["fg"], gripcount=0)
+    s.map("TScrollbar", background=[("active", p["muted"]), ("pressed", p["muted"])])
     root.configure(bg=p["bg"])
     root.option_add("*Font", FONT)
     for w, opts in (("Menu", dict(background=p["field"], foreground=p["fg"], activeBackground=p["sel"],
