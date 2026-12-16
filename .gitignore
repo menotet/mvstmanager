@@ -14,3 +14,4 @@ config/settings.json
 config/eula.json
 config/google_oauth.json
 config/google_token.json
+config/update_backup/

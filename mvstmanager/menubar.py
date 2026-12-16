@@ -51,6 +51,7 @@ def build_menubar(app) -> tuple[tk.StringVar, tk.StringVar]:
                                command=lambda c=code: app.set_language(c))
     m_set.add_cascade(label=t("menu.language"), menu=m_lang)
     m_set.add_command(label=t("menu.prefs"), command=app.open_settings)
+    m_set.add_command(label=t("menu.update"), command=app.open_update)
     mb.add_cascade(label=t("menu.settings"), menu=m_set)
 
     app.configure(menu=mb)

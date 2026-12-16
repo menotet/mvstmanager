@@ -11,6 +11,10 @@ from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
 from .backup_dialog import BackupDialog
+from . import updater
+from .update_dialog import UpdateDialog
+from .updater import run_async
+from .version import DEFAULT_CHANNEL
 from . import google_drive as gd
 from .cloud_backup import backup_now, backup_ready
 from .columns_popup import ColumnsPopup
@@ -93,6 +97,7 @@ class App(tk.Tk):
         """初回起動時は使用許諾を表示。同意しなければ終了。"""
         if ensure_eula_accepted(self):
             self.start_scan()
+            self._startup_update_check()
         else:
             self.destroy()
 
@@ -428,6 +433,21 @@ class App(tk.Tk):
         else:
             self.schedule_backup()
         self.refresh()
+
+    # ---------- アップデート ----------
+    def open_update(self, auto_check: bool = False):
+        UpdateDialog(self, auto_check)
+
+    def _startup_update_check(self):
+        """起動時の確認 (有効時のみ)。新しい版があるときだけダイアログを出し、失敗は黙って無視する"""
+        if not self.settings.get("update_auto", True):
+            return
+        ch = self.settings.get("update_channel", DEFAULT_CHANNEL)
+
+        def done(res, err):
+            if res and res[1] and self.winfo_exists():
+                self.open_update(auto_check=True)
+        run_async(lambda: updater.check(ch), done, self)
 
     # ---------- クラウドバックアップ ----------
     def open_backup(self):
