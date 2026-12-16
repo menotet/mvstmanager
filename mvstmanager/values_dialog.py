@@ -3,7 +3,8 @@ import tkinter as tk
 from collections import Counter
 from tkinter import messagebox, ttk
 
-from .i18n import t
+from .constants import DEFAULT_VALUES
+from .i18n import get_lang, t
 from .settings import save_settings
 from .ui import Dialog
 
@@ -13,6 +14,26 @@ KEYS = ("category", "genre", "bundle", "vendor", "site")
 def registered(settings: dict, key: str) -> list[str]:
     """項目がまだ使っていなくても候補に出す、手動登録の値"""
     return list(settings.get("registered", {}).get(key, []))
+
+
+def add_defaults(settings: dict, key: str) -> int:
+    """初期値(現在の表示言語)のうち、未登録のものを「登録した値」に追加し、追加数を返す"""
+    reg = registered(settings, key)
+    new = [v for v in DEFAULT_VALUES.get(key, {}).get(get_lang(), []) if v not in reg]
+    if new:
+        settings.setdefault("registered", {})[key] = reg + new
+    return len(new)
+
+
+def seed_defaults(settings: dict) -> bool:
+    """初回だけ、カテゴリ・音楽ジャンルの初期値を入れる。変更したら True。
+    以後は利用者が削除しても入れ直さない(入れ直すときは管理画面の「初期値を追加」)"""
+    if settings.get("defaults_seeded"):
+        return False
+    for key in DEFAULT_VALUES:
+        add_defaults(settings, key)
+    settings["defaults_seeded"] = True
+    return True
 
 
 def all_values(app, key: str) -> list[str]:
@@ -44,6 +65,8 @@ class _Tab(ttk.Frame):
         btns.grid(row=1, column=0, columnspan=2, pady=(0, 6))
         ttk.Button(btns, text=t("btn.add"), command=self.add).pack(side="left", padx=4)
         ttk.Button(btns, text=t("btn.delete"), command=self.delete).pack(side="left", padx=4)
+        if key in DEFAULT_VALUES:
+            ttk.Button(btns, text=t("val.defaults"), command=self.add_defaults).pack(side="left", padx=4)
 
         right = ttk.LabelFrame(self, text=t("val.selected"))
         right.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=8)
@@ -117,6 +140,12 @@ class _Tab(ttk.Frame):
         if changed:
             self.app.commit()
         self.render(new)
+
+    def add_defaults(self):
+        n = add_defaults(self.app.settings, self.key)
+        save_settings(self.app.settings)
+        self.render()
+        messagebox.showinfo(t("val.title"), t("val.defaults_done", n=n), parent=self)
 
     def delete(self):
         name = self.current()

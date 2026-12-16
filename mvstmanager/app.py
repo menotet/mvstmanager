@@ -22,7 +22,7 @@ from .scanner import install_state, scan_async, vst3_default_dirs
 from .settings import load_settings, save_settings
 from .settings_dialog import SettingsDialog
 from .store import Store
-from .values_dialog import all_values
+from .values_dialog import all_values, seed_defaults
 from .ui import apply_theme, palette
 
 
@@ -32,6 +32,8 @@ class App(tk.Tk):
         self.withdraw()  # 初期描画の間は隠してちらつきを防ぐ
         self.settings = load_settings()
         set_lang(self.settings.get("lang") or detect_lang())
+        if seed_defaults(self.settings):  # 初回のみ、カテゴリ・音楽ジャンルの初期値を登録
+            save_settings(self.settings)
         apply_theme(self, self.settings.get("theme", "system"))
         self.title("VST & Sample Manager")
         self.geometry("1100x640")

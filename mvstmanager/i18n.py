@@ -175,6 +175,8 @@ _S = {
     "val.list": ("リスト", "List"), "val.selected": ("選択中の値", "Selected value"),
     "val.name": ("名前", "Name"), "val.count_col": ("件数", "Items"),
     "val.used": ("使用中の項目: {n} 件", "Used by {n} item(s)"),
+    "val.defaults": ("初期値を追加", "Add defaults"),
+    "val.defaults_done": ("{n} 件の初期値を追加しました。", "Added {n} default value(s)."),
     "val.new": ("新しい値", "New value"),
     "val.hint": ("名前を変えると、その値を使っている項目すべてが更新されます。既にある値と同じ名前にすると統合されます。",
                  "Renaming updates every item that uses the value. Renaming to an existing value merges them."),
