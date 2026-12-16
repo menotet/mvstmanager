@@ -142,6 +142,7 @@ class App(tk.Tk):
 
     def apply_columns(self):
         self.tree.configure(displaycolumns=self.visible_columns() + [FILL_COL])
+        self._schedule_separators()
         self.settings["columns"] = self.visible_columns()
         save_settings(self.settings)
 
@@ -174,7 +175,14 @@ class App(tk.Tk):
         self.tree.column(FILL_COL, width=20, minwidth=0, stretch=True)
         vsb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        def on_xscroll(first, last):  # 横スクロールに合わせて列の区切り線も動かす
+            hsb.set(first, last)
+            self._schedule_separators()
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=on_xscroll)
+        self._sep_lines: list[tk.Frame] = []
+        self._sep_job = None
+        self.tree.bind("<Configure>", lambda e: self._schedule_separators(), add="+")
+        self.tree.bind("<B1-Motion>", lambda e: self._schedule_separators(), add="+")  # 列幅をドラッグ中
         wrap.rowconfigure(0, weight=1)
         wrap.columnconfigure(0, weight=1)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -286,6 +294,41 @@ class App(tk.Tk):
         self.update_inspector()
         self.count.configure(text=t("count", n=len(rows), total=len(self.store.items)))
         self._update_filter_label()
+        self._schedule_separators()
+
+    # ---------- 列の区切り線 ----------
+    def _schedule_separators(self):
+        if self._sep_job is None:
+            self._sep_job = self.after_idle(self._draw_separators)
+
+    def _draw_separators(self):
+        """ttk の一覧は列の縦線を描けないので、各列の右端に細い線を重ねる。
+        見出し部分には重ねない(見出しの境界は列幅のドラッグ操作に使うため)"""
+        self._sep_job = None
+        if not self.tree.winfo_exists():
+            return
+        rows = self.tree.get_children()
+        top = self.tree.bbox(rows[0])[1] if rows and self.tree.bbox(rows[0]) else 28
+        cols = [c for c in self.tree["displaycolumns"] if c != FILL_COL]
+        widths = [int(self.tree.column(c, "width")) for c in self.tree["displaycolumns"]]
+        total = sum(widths) or 1
+        offset = round(self.tree.xview()[0] * total)
+        view_w = self.tree.winfo_width()
+        color = palette()["border"]
+        xs, x = [], 0
+        for c, w in zip(self.tree["displaycolumns"], widths):
+            x += w
+            if c != FILL_COL and 0 < x - offset < view_w:
+                xs.append(x - offset - 1)
+        while len(self._sep_lines) < len(xs):
+            self._sep_lines.append(tk.Frame(self.tree, width=1, bd=0, highlightthickness=0))
+        for i, line in enumerate(self._sep_lines):
+            if i < len(xs):
+                line.configure(bg=color)
+                line.place(x=xs[i], y=top, width=1, relheight=1.0, height=-top)
+                line.lift()
+            else:
+                line.place_forget()
 
     def sort_by(self, key):
         self.sort_rev = not self.sort_rev if key == self.sort_key else False

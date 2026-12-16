@@ -63,7 +63,9 @@ def apply_theme(root: tk.Misc, mode: str):
     s.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["fg"],
                 rowheight=26, borderwidth=0)
     s.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", "#ffffff")])
-    s.configure("Treeview.Heading", background=p["head"], foreground=p["fg"], relief="flat")
+    # 見出しにも枠線を付け、列の区切りを見分けやすくする
+    s.configure("Treeview.Heading", background=p["head"], foreground=p["fg"], relief="solid", borderwidth=1,
+                bordercolor=p["border"], lightcolor=p["head"], darkcolor=p["head"], padding=(6, 3))
     s.map("Treeview.Heading", background=[("active", p["head"])])
     # つまみが溝と見分けられるよう、つまみは濃い色・溝は薄い色にする
     s.configure("TScrollbar", background=p["border"], troughcolor=p["head"], bordercolor=p["head"],
