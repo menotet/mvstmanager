@@ -26,6 +26,10 @@ from .values_dialog import all_values, seed_defaults
 from .ui import apply_theme, palette
 
 
+MIN_COL_WIDTH = 30  # 列を細くできる下限(px)
+FILL_COL = "_fill"  # 余白を吸収する右端の空の列
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -137,7 +141,7 @@ class App(tk.Tk):
         return [k for k, _ in COLUMNS if k == "name" or self.col_vars[k].get()]
 
     def apply_columns(self):
-        self.tree.configure(displaycolumns=self.visible_columns())
+        self.tree.configure(displaycolumns=self.visible_columns() + [FILL_COL])
         self.settings["columns"] = self.visible_columns()
         save_settings(self.settings)
 
@@ -159,11 +163,15 @@ class App(tk.Tk):
         if self.inspector_var.get():
             self.inspector = Inspector(outer, self)
             outer.add(self.inspector, weight=0)
-        self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS] + [FILL_COL], show="headings", selectmode="browse")
         for key, w in COLUMNS:
             self.tree.heading(key, text=t(f"col.{key}"), command=lambda k=key: self.sort_by(k))
-            # 列幅は既定より縮めない(名前だけ余白を吸収)。列が多いときは横スクロールで見る
-            self.tree.column(key, width=w, minwidth=w, stretch=(key == "name"))
+            # 既定の幅は w。ドラッグで細くできるよう最小幅は小さく取る。列が多いときは横スクロールで見る。
+            # どの列も伸縮させない(伸縮する列があると、細くしても余白を埋めて元に戻ってしまう)
+            self.tree.column(key, width=w, minwidth=MIN_COL_WIDTH, stretch=False)
+        # 余白は右端の空の列が吸収する
+        self.tree.heading(FILL_COL, text="")
+        self.tree.column(FILL_COL, width=20, minwidth=0, stretch=True)
         vsb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -173,7 +181,7 @@ class App(tk.Tk):
         vsb.grid(row=0, column=1, sticky="ns")
         hsb.grid(row=1, column=0, sticky="ew")
         self.tree.bind("<Shift-MouseWheel>", lambda e: self.tree.xview_scroll(-1 * (e.delta // 120) * 3, "units"))
-        self.tree.configure(displaycolumns=self.visible_columns())
+        self.tree.configure(displaycolumns=self.visible_columns() + [FILL_COL])
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_inspector())
         self.tree.bind("<Double-1>", lambda e: self.edit_item())
         self.tree.bind("<Return>", lambda e: self.edit_item())
@@ -267,7 +275,7 @@ class App(tk.Tk):
         self.tree.delete(*self.tree.get_children())
         rows = self.visible()
         for i in rows:
-            vals = [tv(self.cell(i, k)).replace("\n", " ") for k, _ in COLUMNS]
+            vals = [tv(self.cell(i, k)).replace("\n", " ") for k, _ in COLUMNS] + [""]
             self.tree.insert("", "end", iid=i["id"], values=vals,
                              tags=("wish",) if i["status"] == STATUSES[1] else ())
         for key, _ in COLUMNS:
