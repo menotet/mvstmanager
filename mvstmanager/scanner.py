@@ -12,6 +12,21 @@ SCAN_LEAF_DIR_SUFFIXES = {".vst3", ".vst", ".component", ".aaxplugin", ".app"}
 DL_YES, DL_NO = "✔ Installed", "Not installed"  # 表示の訳は i18n.py
 
 
+def vst3_default_dirs() -> list[str]:
+    """VST3 の標準インストール先 (存在するものだけ)。VST3 の仕様で場所が決まっている。"""
+    pf = os.environ.get("CommonProgramFiles", r"C:\Program Files\Common Files")
+    pf86 = os.environ.get("CommonProgramFiles(x86)", r"C:\Program Files (x86)\Common Files")
+    local = os.environ.get("LOCALAPPDATA", "")
+    cands = [Path(pf) / "VST3", Path(pf86) / "VST3"]
+    if local:
+        cands.append(Path(local) / "Programs" / "Common" / "VST3")  # ユーザー単位のインストール先
+    out: list[str] = []
+    for c in cands:
+        if c.is_dir() and str(c) not in out:
+            out.append(str(c))
+    return out
+
+
 def norm_name(s: str) -> str:
     """照合用に小文字化し、記号・空白を除去"""
     return re.sub(r"[\W_]+", "", s.lower())
@@ -64,3 +79,30 @@ def install_state(blob: str | None, name: str, vendor: str) -> str:
     if v and n.startswith(v):
         cands.add(n[len(v):])  # 「メーカー名＋製品名」→ 製品名だけでも照合
     return DL_YES if any(len(c) >= 3 and c in blob for c in cands) else DL_NO
+
+
+def list_vst3_plugins(dirs: list[str], max_depth: int = 2) -> list[dict]:
+    """標準の VST3 フォルダから導入済みプラグインを列挙する。
+    ベンダー名のサブフォルダ内にあるものはフォルダ名を vendor として返す。"""
+    found: dict[str, dict] = {}
+    for root in dirs:
+        stack = [(Path(root), "", 0)]
+        while stack:
+            folder, vendor, depth = stack.pop()
+            try:
+                with os.scandir(folder) as it:
+                    entries = list(it)
+            except OSError:
+                continue
+            for e in entries:
+                stem, suffix = os.path.splitext(e.name)
+                if suffix.lower() == ".vst3":
+                    found.setdefault(stem.lower(), {"name": stem, "vendor": vendor, "path": e.path})
+                else:
+                    try:
+                        is_dir = e.is_dir(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if is_dir and depth < max_depth:
+                        stack.append((Path(e.path), vendor or e.name, depth + 1))
+    return sorted(found.values(), key=lambda p: p["name"].lower())

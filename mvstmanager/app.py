@@ -10,9 +10,10 @@ from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
 from .columns_popup import ColumnsPopup
 from .inspector import Inspector
+from .installed_dialog import InstalledDialog
 from .i18n import detect_lang, set_lang, t, tv
 from .menubar import build_menubar
-from .scanner import install_state, scan_async
+from .scanner import install_state, scan_async, vst3_default_dirs
 from .settings import load_settings, save_settings
 from .settings_dialog import SettingsDialog
 from .store import Store
@@ -174,6 +175,8 @@ class App(tk.Tk):
                          ("btn.open_url", self.open_url)):
             ttk.Button(bar, text=t(key), command=cmd).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text=t("btn.delete"), style="Danger.TButton", command=self.delete_item).pack(side="left")
+        ttk.Button(bar, text=t("btn.scan"), command=self.start_scan).pack(side="left", padx=(16, 0))
+        ttk.Button(bar, text=t("btn.from_installed"), command=self.add_from_installed).pack(side="left", padx=(6, 0))
         self.count = ttk.Label(bar, text="")
         self.count.pack(side="right")
         self.scan_label = ttk.Label(bar, text="", style="Muted.TLabel")
@@ -191,8 +194,19 @@ class App(tk.Tk):
         SettingsDialog(self)
 
     # ---------- 導入済み判定 ----------
+    def add_from_installed(self):
+        InstalledDialog(self)
+
+    def scan_paths(self) -> list[str]:
+        """スキャン対象: 標準の VST3 フォルダ(設定で無効化可) + 自分で追加したフォルダ"""
+        paths = vst3_default_dirs() if self.settings.get("scan_vst3", True) else []
+        for p in self.settings.get("scan_paths", []):
+            if p and p not in paths:
+                paths.append(p)
+        return paths
+
     def start_scan(self):
-        paths = [p for p in self.settings.get("scan_paths", []) if p]
+        paths = self.scan_paths()
         self.scan_gen += 1
         gen = self.scan_gen
         if not paths:
