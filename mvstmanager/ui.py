@@ -78,6 +78,8 @@ def apply_theme(root: tk.Misc, mode: str):
         for k, v in opts.items():
             root.option_add(f"*{w}.{k}", v)
     root.option_add("*Menu.relief", "flat")
+    # チェック/ラジオの印がマウスオーバーしなくても見えるよう、背景と区別できる色にする
+    root.option_add("*Menu.selectColor", p["fg"])
 
 
 def text_widget(parent, **kw) -> tk.Text:
