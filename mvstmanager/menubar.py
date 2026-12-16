@@ -17,6 +17,8 @@ def build_menubar(app) -> tuple[tk.StringVar, tk.StringVar]:
     m_file.add_command(label=t("menu.scan"), command=app.start_scan)
     m_file.add_command(label=t("menu.from_installed"), command=app.add_from_installed)
     m_file.add_separator()
+    m_file.add_command(label=t("menu.backup"), command=app.open_backup)
+    m_file.add_separator()
     m_file.add_command(label=t("menu.quit"), command=app.destroy)
     mb.add_cascade(label=t("menu.file"), menu=m_file)
 

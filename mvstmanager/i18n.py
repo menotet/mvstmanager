@@ -55,6 +55,52 @@ _S = {
     "ins.count": ("未登録 {n} 件 / チェック {c} 件", "{n} unregistered / {c} checked"),
     "ins.select_all": ("すべて選択", "Select all"), "ins.apply": ("チェックした項目を登録", "Add checked"),
     "ins.done": ("{n} 件登録しました。", "Added {n} item(s)."),
+    "menu.backup": ("クラウドバックアップ...", "Cloud backup..."),
+    "set.backup": ("クラウドバックアップ", "Cloud backup"), "set.backup_btn": ("設定...", "Settings..."),
+    "bk.title": ("クラウドバックアップ", "Cloud backup"),
+    "bk.intro": ("データ(items.json)のコピーをクラウドに保存します。Google アカウントでログインするか、"
+                 "OneDrive・Dropbox などの同期フォルダを指定してください。",
+                 "Save a copy of your data (items.json) to the cloud. Sign in with your Google account, "
+                 "or choose a sync folder such as OneDrive or Dropbox."),
+    "bk.method": ("方式:", "Method:"), "bk.google": ("Google アカウント", "Google account"),
+    "bk.folder_mode": ("同期フォルダ", "Sync folder"),
+    "bk.login": ("Google でログイン", "Sign in with Google"), "bk.logout": ("ログアウト", "Sign out"),
+    "bk.signed_in": ("ログイン中: {email}", "Signed in: {email}"),
+    "bk.signed_out": ("ログインしていません。", "Not signed in."),
+    "bk.waiting_browser": ("ブラウザで Google にログインしてください…", "Please sign in to Google in your browser..."),
+    "bk.google_note": ("保存先は、このアプリ専用の非表示領域です（Google ドライブの他のファイルは見えません）。"
+                       "パスワードは Google のページで入力し、このアプリには渡りません。",
+                       "Data is saved to a hidden area used only by this app (your other Drive files are not accessible). "
+                       "Your password is entered on Google's page and is never given to this app."),
+    "bk.no_client": ("Google の OAuth クライアント情報が未設定です。config/google_oauth.json に "
+                     "client_id と client_secret を設定してください（config/google_oauth.example.json を参照）。",
+                     "The Google OAuth client is not configured. Put client_id and client_secret in "
+                     "config/google_oauth.json (see config/google_oauth.example.json)."),
+    "bk.login_fail": ("ログインに失敗しました: {err}", "Sign-in failed: {err}"),
+    "bk.logout_confirm": ("ログアウトして、このアプリの保存済みのログイン情報を削除します。よろしいですか？\n"
+                          "（クラウド上のバックアップは残ります）",
+                          "Sign out and delete this app's saved sign-in? (Backups in the cloud are kept.)"),
+    "bk.enable": ("保存のたびに自動でバックアップする", "Back up automatically whenever data is saved"),
+    "bk.not_set": ("（未設定）", "(not set)"), "bk.choose": ("フォルダを選択...", "Choose folder..."),
+    "bk.need_setup": ("先にログイン（または同期フォルダの選択）をしてください。",
+                      "Please sign in (or choose a sync folder) first."),
+    "bk.now": ("今すぐバックアップ", "Back up now"), "bk.restore": ("バックアップから復元...", "Restore from backup..."),
+    "bk.pick": ("復元するバックアップを選んでください。", "Choose a backup to restore."),
+    "bk.restore_btn": ("復元", "Restore"),
+    "bk.last": ("最後のバックアップ: {when}", "Last backup: {when}"),
+    "bk.never": ("まだバックアップしていません。", "No backup yet."),
+    "bk.no_backups": ("バックアップが見つかりません。", "No backups were found."),
+    "bk.done": ("バックアップしました: {when}", "Backed up: {when}"),
+    "bk.fail": ("バックアップに失敗しました: {err}", "Backup failed: {err}"),
+    "bk.not_ready": ("先にログイン（または同期フォルダの選択）をしてください。",
+                     "Please sign in (or choose a sync folder) first."),
+    "bk.restore_confirm": ("現在のデータをバックアップの内容（{n} 件）で置き換えます。よろしいですか？\n"
+                           "（置き換え前のデータは .bak に残ります）",
+                           "Replace the current data with the backup ({n} item(s))?\n"
+                           "(The current data is kept as a .bak file.)"),
+    "bk.restored": ("{n} 件を復元しました。", "Restored {n} item(s)."),
+    "menu.backup": ("クラウドバックアップ...", "Cloud backup..."),
+    "set.backup": ("クラウドバックアップ", "Cloud backup"), "set.backup_btn": ("設定...", "Settings..."),
     "menu.view": ("表示", "View"), "menu.columns": ("表示する列", "Columns"),
     "menu.inspector": ("詳細パネル", "Detail panel"), "btn.columns": ("列", "Columns"),
     "insp.empty": ("項目を選択すると、詳細がここに表示されます。", "Select an item to see its details here."),

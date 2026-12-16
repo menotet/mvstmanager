@@ -1,6 +1,8 @@
 """メインウィンドウ"""
+import threading
 import tkinter as tk
 import webbrowser
+from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
 from .bulk_dialog import BulkAddDialog
@@ -8,6 +10,9 @@ from .constants import COLUMNS, STATUSES
 from .edit_dialog import EditDialog
 from .eula import ensure_eula_accepted
 from .filter_popup import SECTIONS, FilterPopup
+from .backup_dialog import BackupDialog
+from . import google_drive as gd
+from .cloud_backup import backup_now, backup_ready
 from .columns_popup import ColumnsPopup
 from .inspector import Inspector
 from .installed_dialog import InstalledDialog
@@ -41,6 +46,7 @@ class App(tk.Tk):
         self._columns_win = None
         self._dl_cache: dict[tuple[str, str], str] = {}  # (名前, メーカー) → 導入状態
         self._search_job = None
+        self._backup_job = None
         # 表示する列 (name は常に表示) と詳細パネルの表示状態。設定から復元する
         saved_cols = self.settings.get("columns")
         self.col_vars = {k: tk.BooleanVar(value=saved_cols is None or k in saved_cols)
@@ -360,7 +366,69 @@ class App(tk.Tk):
             self.store.save()
         except OSError as e:
             messagebox.showerror(t("err.save"), str(e))
+        else:
+            self.schedule_backup()
         self.refresh()
+
+    # ---------- クラウドバックアップ ----------
+    def open_backup(self):
+        BackupDialog(self)
+
+    def schedule_backup(self):
+        """自動バックアップが有効なら、続けて保存されたときはまとめて2秒後に1回だけ実行"""
+        if not self.settings.get("backup_enabled") or not backup_ready(self.settings):
+            return
+        if self._backup_job:
+            self.after_cancel(self._backup_job)
+        self._backup_job = self.after(2000, lambda: self.run_backup(manual=False))
+
+    def run_backup(self, manual: bool, on_done=None):
+        self._backup_job = None
+        if not backup_ready(self.settings):
+            if manual:
+                messagebox.showinfo(t("bk.title"), t("bk.not_ready"))
+            return
+
+        def work():
+            try:
+                backup_now(self.settings)
+                err = None
+            except (OSError, gd.GoogleError) as e:
+                err = e
+            try:
+                self.after(0, lambda: self._backup_finished(err, manual, on_done))
+            except (tk.TclError, RuntimeError):
+                pass  # 終了済み
+        threading.Thread(target=work, daemon=True).start()
+
+    def _backup_finished(self, err, manual, on_done):
+        if err:
+            self.scan_label.configure(text=t("bk.fail", err=err))
+            if manual:
+                messagebox.showerror(t("bk.title"), t("bk.fail", err=err))
+        else:
+            when = f"{datetime.now():%Y-%m-%d %H:%M}"
+            self.settings["last_backup"] = when
+            save_settings(self.settings)
+            self.scan_label.configure(text=t("bk.done", when=when))
+            if manual:
+                messagebox.showinfo(t("bk.title"), t("bk.done", when=when))
+        if on_done:
+            on_done(err is None, err)
+
+    def restore_backup(self, read, parent=None) -> bool:
+        """read: 項目の一覧を返す関数 (バックアップ1件ぶん)"""
+        try:
+            raw = read()
+        except (OSError, ValueError, KeyError, gd.GoogleError) as e:
+            messagebox.showerror(t("err.generic"), str(e), parent=parent)
+            return False
+        if not messagebox.askyesno(t("bk.title"), t("bk.restore_confirm", n=len(raw)), parent=parent):
+            return False
+        self.store.replace_items(raw)
+        self.commit()
+        messagebox.showinfo(t("bk.title"), t("bk.restored", n=len(self.store.items)), parent=parent)
+        return True
 
     # ---------- import / export ----------
     def do_import(self):

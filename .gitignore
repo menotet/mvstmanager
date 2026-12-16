@@ -12,3 +12,5 @@ wheels/
 # Local settings
 config/settings.json
 config/eula.json
+config/google_oauth.json
+config/google_token.json

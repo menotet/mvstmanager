@@ -53,6 +53,10 @@ class Store:
             d["acquisition"] = ACQUISITIONS[0]
         return d
 
+    def replace_items(self, raw: list[dict]):
+        """バックアップなどから、項目を丸ごと置き換える (保存は呼び出し側)"""
+        self.items = [self.normalize(i) for i in raw]
+
     def add(self, fields: dict):
         fields["id"] = uuid.uuid4().hex
         self.items.append(fields)

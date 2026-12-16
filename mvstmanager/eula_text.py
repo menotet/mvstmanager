@@ -12,10 +12,11 @@ VST & Sample Manager 使用許諾契約書（仮）
 本ソフトは、プラグインやサンプルのインストール代行、ライセンス認証、ファイルのダウンロードおよび配信を行いません。これらは利用者が各メーカー・販売元の規約に従って自身で行うものとします。
 
 第3条（データの取り扱い）
-1. 登録したデータは、利用者のパソコン内（Documents/AudioCatalog）にのみ保存されます。開発者を含む第三者へ送信されることはありません。
+1. 登録したデータは、利用者のパソコン内（Documents/AudioCatalog）にのみ保存されます（次項のクラウドバックアップを有効にした場合を除く）。開発者を含む第三者へ送信されることはありません。
 2. 「URLから取得」機能の使用時に限り、利用者が指定したURLのウェブサイトへアクセスします。
 3. シリアル番号・パスワードなどの機密情報は、暗号化して保存されません。登録する場合は、利用者自身の責任でメモ欄に記載してください。
-4. 本ソフトはデータのバックアップ機能を備えますが、データの保全を保証するものではありません。重要なデータは、利用者自身でもエクスポート等によりバックアップしてください。
+4. クラウドバックアップ機能を使用した場合、データのコピーが、利用者のGoogleアカウント（Google ドライブ内の本ソフト専用領域）または利用者が指定した同期フォルダに保存されます。Googleアカウントでのログインは、Googleのページ上で行われ、パスワードは本ソフトに渡されません。本ソフトが保存するのは、ログイン状態を保つためのトークンのみで、これは利用者のパソコン内に保存されます。クラウド上のデータにはGoogle等の各サービスの規約が適用され、開発者はこれにアクセスしません。ログアウトにより、保存されたトークンは削除されます。
+5. 本ソフトはデータのバックアップ機能を備えますが、データの保全を保証するものではありません。重要なデータは、利用者自身でもエクスポート等によりバックアップしてください。
 
 第4条（第三者の権利）
 利用者は、登録する情報および本ソフトの利用が、各メーカー・販売元の利用規約および関連法令に違反しないよう、自らの責任で判断するものとします。
@@ -41,10 +42,11 @@ Article 2 (What the Software does not do)
 The Software does not install plugins or samples on your behalf, activate licenses, or download or distribute files. You are responsible for doing these yourself in accordance with the terms of each vendor or seller.
 
 Article 3 (Handling of data)
-1. The data you register is stored only on your own computer (Documents/AudioCatalog). It is never sent to the developer or any third party.
+1. The data you register is stored only on your own computer (Documents/AudioCatalog), except for cloud backup as described below. It is never sent to the developer or any third party.
 2. The Software accesses the website at a URL you specify only when you use the "Fetch from URL" feature.
 3. Confidential information such as serial numbers and passwords is not encrypted. If you choose to record such information, enter it in the notes field at your own responsibility.
-4. The Software provides data backups, but does not guarantee that your data will be preserved. Please also keep your own backups, for example by exporting your data.
+4. If you use cloud backup, a copy of your data is saved to your Google account (an area of Google Drive dedicated to the Software) or to a sync folder you specify. Sign-in takes place on Google's own page and your password is never given to the Software; the Software stores only a token that keeps you signed in, on your own computer. Data in the cloud is subject to the terms of the service provider (e.g. Google), and the developer has no access to it. Signing out deletes the stored token.
+5. The Software provides data backups, but does not guarantee that your data will be preserved. Please also keep your own backups, for example by exporting your data.
 
 Article 4 (Third-party rights)
 You are responsible for ensuring that the information you register and your use of the Software comply with the terms of each vendor or seller and with applicable laws.

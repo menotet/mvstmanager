@@ -1,0 +1,5 @@
+{
+  "_note": "Copy this file to google_oauth.json and fill in the OAuth client of type 'Desktop app' created in Google Cloud Console (APIs & Services > Credentials). Enable the Google Drive API. Scope used: drive.appdata",
+  "client_id": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+  "client_secret": "YOUR_CLIENT_SECRET"
+}

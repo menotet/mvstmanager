@@ -14,7 +14,7 @@ from .values_dialog import ValuesDialog
 
 class SettingsDialog(Dialog):
     def __init__(self, app):
-        super().__init__(app, t("set.title"), "500x560")
+        super().__init__(app, t("set.title"), "500x600")
         self.app = app
         self.columnconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
@@ -52,7 +52,11 @@ class SettingsDialog(Dialog):
         ttk.Button(bf, text=t("set.add_folder"), command=self.add_folder).pack(side="left")
         ttk.Button(bf, text=t("set.rescan"), command=app.start_scan).pack(side="left", padx=8)
         self.render_paths()
-        ttk.Button(self, text=t("set.close"), command=self.destroy).grid(row=9, column=0, columnspan=2, pady=16)
+        ttk.Label(self, text=t("set.backup")).grid(row=9, column=0, padx=16, pady=8, sticky="w")
+        ttk.Button(self, text=t("set.backup_btn"), command=app.open_backup).grid(
+            row=9, column=1, padx=16, sticky="e")
+
+        ttk.Button(self, text=t("set.close"), command=self.destroy).grid(row=10, column=0, columnspan=2, pady=16)
 
     def _on_vst3(self):
         self.app.settings["scan_vst3"] = self.vst3_var.get()
