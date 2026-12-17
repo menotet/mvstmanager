@@ -16,3 +16,6 @@ config/google_oauth.json
 config/google_token.json
 config/update_backup/
 document.md
+build/
+dist/
+*.spec

@@ -18,7 +18,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from .constants import CONFIG_DIR
+from .constants import BUNDLED_DIR, CONFIG_DIR
 
 OAUTH_FILE = CONFIG_DIR / "google_oauth.json"
 TOKEN_FILE = CONFIG_DIR / "google_token.json"
@@ -40,11 +40,17 @@ class GoogleError(Exception):
 def client_config() -> tuple[str, str] | None:
     cid, secret = os.environ.get("GOOGLE_CLIENT_ID", ""), os.environ.get("GOOGLE_CLIENT_SECRET", "")
     if not cid:
-        try:
-            d = json.loads(OAUTH_FILE.read_text(encoding="utf-8"))
-            cid, secret = d.get("client_id", ""), d.get("client_secret", "")
-        except (OSError, ValueError, AttributeError):
-            return None
+        # The user's own file wins over the one bundled into a distributed build
+        for f in (OAUTH_FILE, BUNDLED_DIR / "config" / "google_oauth.json" if BUNDLED_DIR else None):
+            if f is None:
+                continue
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+                cid, secret = d.get("client_id", ""), d.get("client_secret", "")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if cid:
+                break
     return (cid, secret) if cid else None
 
 

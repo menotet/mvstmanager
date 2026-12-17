@@ -1,7 +1,12 @@
 """Constants, storage paths and column definitions"""
+import os
+import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+FROZEN = bool(getattr(sys, "frozen", False))  # running as a PyInstaller executable
+# Read-only files bundled into the executable (e.g. config/google_oauth.json); None when running from source
+BUNDLED_DIR = Path(getattr(sys, "_MEIPASS", "")) if FROZEN else None
 
 # Data (user area)
 DATA_DIR = Path.home() / "Documents" / "AudioCatalog"
@@ -10,7 +15,12 @@ BACKUP_DIR = DATA_DIR / "backups"
 MAX_BACKUPS = 10
 
 # Settings (app side)
-CONFIG_DIR = PROJECT_ROOT / "config"
+# From source: <project>/config. As an executable: per-user folder, because the exe's own folder may be
+# read-only or temporary.
+if FROZEN:
+    CONFIG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "mvstmanager" / "config"
+else:
+    CONFIG_DIR = PROJECT_ROOT / "config"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 EULA_STATE_FILE = CONFIG_DIR / "eula.json"  # Stores only the acceptance state
 LEGACY_SETTINGS_FILE = DATA_DIR / "settings.json"  # Legacy location (migrated once)

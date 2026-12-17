@@ -61,3 +61,13 @@ exe 化したビルドは自分自身を更新できません。
 ## ライセンス
 
 [MIT](LICENSE)。初回起動時に表示されるアプリ内の使用許諾は別のもので、現在は暫定版です。
+
+## ビルド(exe の作成)
+
+```
+uv run --with pyinstaller python build.py
+```
+
+`dist/mvstmanager.exe` が作られます。`config/google_oauth.json` があると exe に同梱され、利用者が
+Google の OAuth クライアントを用意しなくても Google ドライブ連携が使えます(このファイルは git に入りません)。
+exe 版の設定は `%LOCALAPPDATA%\mvstmanager\config` に保存されます。
