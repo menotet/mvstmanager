@@ -56,8 +56,11 @@ def apply_theme(root: tk.Misc, mode: str):
     for w in ("TCheckbutton", "TRadiobutton"):  # Set the background and mark colors explicitly so check/selection marks are always visible
         s.configure(w, background=p["bg"], foreground=p["fg"], indicatorbackground=p["field"],
                     indicatorforeground=p["fg"], indicatorcolor=p["field"])
+        # The mark is drawn with indicatorforeground on an indicatorbackground-colored box, so it must differ
+        # from the box color in the selected state (a white mark on a white box is invisible)
         s.map(w, indicatorcolor=[("selected", p["sel"]), ("!selected", p["field"])],
-              indicatorforeground=[("selected", "#ffffff"), ("!selected", p["fg"])])
+              indicatorbackground=[("selected", p["field"]), ("!selected", p["field"])],
+              indicatorforeground=[("selected", p["fg"]), ("!selected", p["fg"])])
     s.map("TCheckbutton", background=[("active", p["bg"])])
     s.map("TRadiobutton", background=[("active", p["bg"])])
     s.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["fg"],
