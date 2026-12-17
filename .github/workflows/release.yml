@@ -1,0 +1,65 @@
+# Build mvstmanager.exe and publish it as a GitHub Release when a version tag is pushed.
+#   v1.2.3          -> stable release   (seen by the "release" update channel)
+#   v1.2.3-beta.1   -> pre-release      (seen by the "beta" update channel)
+# The tag must match VERSION in mvstmanager/version.py.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Check the tag matches version.py
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ver=$(sed -n 's/^VERSION *= *"\(.*\)"/\1/p' mvstmanager/version.py)
+          if [ "v$ver" != "$TAG" ]; then
+            echo "Tag $TAG does not match VERSION $ver in mvstmanager/version.py"
+            exit 1
+          fi
+
+      # Optional: bundle a Google OAuth client so users need no setup. Add the repository secret
+      # GOOGLE_OAUTH_JSON (the contents of config/google_oauth.json) to enable it.
+      - name: Bundle Google OAuth client (optional)
+        shell: bash
+        env:
+          GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+        run: |
+          if [ -n "$GOOGLE_OAUTH_JSON" ]; then
+            printf '%s' "$GOOGLE_OAUTH_JSON" > config/google_oauth.json
+            echo "Google OAuth client will be bundled"
+          fi
+
+      - name: Build
+        run: uv run --with pyinstaller python build.py
+
+      - name: Checksum
+        shell: bash
+        run: |
+          cd dist
+          sha256sum mvstmanager.exe > mvstmanager.exe.sha256
+          cat mvstmanager.exe.sha256
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=""
+          case "$TAG" in *-*) flags="--prerelease" ;; esac
+          gh release create "$TAG" dist/mvstmanager.exe dist/mvstmanager.exe.sha256 \
+            --title "$TAG" --generate-notes $flags
