@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import google_drive as gd
-from .cloud_backup import GOOGLE_ENABLED, backup_dir, backup_ready, detect_sync_folders, list_entries, mode
+from .cloud_backup import backup_dir, google_available, backup_ready, detect_sync_folders, list_entries, mode
 from .i18n import t
 from .settings import save_settings
 from .ui import Choice, Dialog
@@ -22,7 +22,7 @@ class BackupDialog(Dialog):
         self.method = Choice(top, list(self.names), command=self._on_method)
         self.method.set(next(k for k, v in self.names.items() if v == mode(app.settings)))
         self.method.pack(side="left")
-        if not GOOGLE_ENABLED:  # Gray out the Google option
+        if not google_available():  # Gray out the Google option until an OAuth client is configured
             for rb in self.method.winfo_children():
                 if rb.cget("text") == t("bk.google"):
                     rb.configure(state="disabled")
@@ -73,8 +73,7 @@ class BackupDialog(Dialog):
         self.g_status.configure(text=t("bk.signed_in", email=email) if email else t("bk.signed_out"))
         self.login_btn.configure(state="disabled" if email or not gd.is_configured() else "normal")
         self.logout_btn.configure(state="normal" if email else "disabled")
-        self.g_note.configure(text=t("bk.google_soon") if not GOOGLE_ENABLED else
-                              t("bk.google_note") if gd.is_configured() else t("bk.no_client"))
+        self.g_note.configure(text=t("bk.google_note") if gd.is_configured() else t("bk.no_client"))
         last = s.get("last_backup", "")
         self.status.configure(text=t("bk.last", when=last) if last else t("bk.never"))
         is_google = mode(s) == "google"

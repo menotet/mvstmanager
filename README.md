@@ -40,7 +40,8 @@ uv run main.py
 ## クラウドバックアップ
 
 - **同期フォルダ**: OneDrive や Dropbox などのフォルダを選ぶだけで使えます。設定は不要です。
-- **Google ドライブ**: Google Cloud Console で種類「デスクトップ アプリ」の OAuth クライアントを作成し、
+- **Google ドライブ**: OAuth を設定すると使えるようになります(未設定の間は選択肢がグレーアウトされ、
+  同期フォルダだけが使えます)。設定手順: Google Cloud Console で種類「デスクトップ アプリ」の OAuth クライアントを作成し、
   Google Drive API を有効にします。`config/google_oauth.example.json` を `config/google_oauth.json` に
   コピーして、クライアント ID とシークレットを入力してください。
   要求するスコープは `drive.appdata` だけなので、アプリ専用の隠し領域以外のファイルは見えません。

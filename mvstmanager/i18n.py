@@ -84,8 +84,6 @@ _S = {
                  "OneDrive・Dropbox などの同期フォルダを指定してください。",
                  "Save a copy of your data (items.json) to the cloud. Sign in with your Google account, "
                  "or choose a sync folder such as OneDrive or Dropbox."),
-    "bk.google_soon": ("Google アカウントでのバックアップは現在利用できません(準備中)。同期フォルダをご利用ください。",
-                       "Backup with a Google account is not available yet. Please use a sync folder."),
     "bk.method": ("方式:", "Method:"), "bk.google": ("Google アカウント", "Google account"),
     "bk.folder_mode": ("同期フォルダ", "Sync folder"),
     "bk.login": ("Google でログイン", "Sign in with Google"), "bk.logout": ("ログアウト", "Sign out"),
@@ -96,10 +94,12 @@ _S = {
                        "パスワードは Google のページで入力し、このアプリには渡りません。",
                        "Data is saved to a hidden area used only by this app (your other Drive files are not accessible). "
                        "Your password is entered on Google's page and is never given to this app."),
-    "bk.no_client": ("Google の OAuth クライアント情報が未設定です。config/google_oauth.json に "
-                     "client_id と client_secret を設定してください（config/google_oauth.example.json を参照）。",
-                     "The Google OAuth client is not configured. Put client_id and client_secret in "
-                     "config/google_oauth.json (see config/google_oauth.example.json)."),
+    "bk.no_client": ("Google アカウントでのバックアップは、OAuth を設定すると使えます。config/google_oauth.json に "
+                     "client_id と client_secret を設定してください（config/google_oauth.example.json を参照）。"
+                     "それまでは同期フォルダをご利用ください。",
+                     "Backup with a Google account becomes available once OAuth is configured. Put client_id and "
+                     "client_secret in config/google_oauth.json (see config/google_oauth.example.json). "
+                     "Until then, use a sync folder."),
     "bk.login_fail": ("ログインに失敗しました: {err}", "Sign-in failed: {err}"),
     "bk.logout_confirm": ("ログアウトして、このアプリの保存済みのログイン情報を削除します。よろしいですか？\n"
                           "（クラウド上のバックアップは残ります）",
