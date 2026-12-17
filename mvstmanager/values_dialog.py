@@ -1,4 +1,4 @@
-"""自分で登録した値(カテゴリ・音楽ジャンル・メーカー等)の一覧管理: 追加・名前変更・削除"""
+"""Management of user-registered values (category, genre, vendor, etc.): add, rename, delete"""
 import tkinter as tk
 from collections import Counter
 from tkinter import messagebox, ttk
@@ -12,12 +12,12 @@ KEYS = ("category", "genre", "bundle", "vendor", "site")
 
 
 def registered(settings: dict, key: str) -> list[str]:
-    """項目がまだ使っていなくても候補に出す、手動登録の値"""
+    """Manually registered values, offered as suggestions even if no item uses them yet"""
     return list(settings.get("registered", {}).get(key, []))
 
 
 def add_defaults(settings: dict, key: str) -> int:
-    """初期値(現在の表示言語)のうち、未登録のものを「登録した値」に追加し、追加数を返す"""
+    """Add the unregistered defaults (for the current display language) to the registered values and return how many were added"""
     reg = registered(settings, key)
     new = [v for v in DEFAULT_VALUES.get(key, {}).get(get_lang(), []) if v not in reg]
     if new:
@@ -26,8 +26,8 @@ def add_defaults(settings: dict, key: str) -> int:
 
 
 def seed_defaults(settings: dict) -> bool:
-    """初回だけ、カテゴリ・音楽ジャンルの初期値を入れる。変更したら True。
-    以後は利用者が削除しても入れ直さない(入れ直すときは管理画面の「初期値を追加」)"""
+    """Insert the default categories and genres on the first run only. Returns True if anything changed.
+    They are not re-added after the user deletes them (to re-add, use "Add defaults" in the manager)."""
     if settings.get("defaults_seeded"):
         return False
     for key in DEFAULT_VALUES:
@@ -37,7 +37,7 @@ def seed_defaults(settings: dict) -> bool:
 
 
 def all_values(app, key: str) -> list[str]:
-    """手動登録 + 項目で使用中の値 (入力欄の候補・管理一覧に共通)"""
+    """Manually registered values + values in use by items (shared by input suggestions and the manager list)"""
     used = {i[key] for i in app.store.items if i[key]}
     return sorted(set(registered(app.settings, key)) | used, key=str.lower)
 
@@ -128,10 +128,10 @@ class _Tab(ttk.Frame):
         new = self.name_var.get().strip()
         if old is None or not new or new == old:
             if old is not None:
-                self.name_var.set(old)  # 空に戻された場合は元の名前へ
+                self.name_var.set(old)  # If emptied, fall back to the original name
             return
         reg = [new if n == old else n for n in registered(self.app.settings, self.key)]
-        self._save_registered(list(dict.fromkeys(reg)))  # 既存の値と同名なら統合される
+        self._save_registered(list(dict.fromkeys(reg)))  # If it matches an existing value, the two are merged
         changed = False
         for i in self.app.store.items:
             if i[self.key] == old:

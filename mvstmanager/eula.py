@@ -1,4 +1,4 @@
-"""使用許諾契約の表示と同意の記録(config/eula.json)"""
+"""Shows the license agreement and records acceptance (config/eula.json)"""
 import json
 from tkinter import ttk
 
@@ -21,7 +21,7 @@ def save_accepted():
 
 
 def needs_eula() -> bool:
-    """同意が必要か。eula.json の eula_accepted が true なら不要。"""
+    """Whether acceptance is needed; not needed if eula_accepted in eula.json is true."""
     return not is_accepted()
 
 
@@ -29,7 +29,7 @@ class EulaDialog(Dialog):
     def __init__(self, master, text: str):
         super().__init__(master, t("eula.title"), "640x560")
         self.accepted = False
-        self.protocol("WM_DELETE_WINDOW", self.destroy)  # 閉じる = 同意しない
+        self.protocol("WM_DELETE_WINDOW", self.destroy)  # Closing = not accepted
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True, padx=16, pady=(16, 8))
         box = text_widget(wrap)
@@ -51,7 +51,7 @@ class EulaDialog(Dialog):
 
 
 def ensure_eula_accepted(app) -> bool:
-    """未同意ならダイアログを表示。同意されなければ False。"""
+    """Show the dialog if not yet accepted. Returns False if it is not accepted."""
     if not needs_eula():
         return True
     dlg = EulaDialog(app, get_eula_text())

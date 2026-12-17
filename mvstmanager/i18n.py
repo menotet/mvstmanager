@@ -1,30 +1,30 @@
-"""表示言語の切替 (日本語 / English)
+"""Display language switching (Japanese / English)
 
-保存データの値(種別・状態など)は英語の表記を正本とし、日本語表示のときだけ tv() で訳す。
+Values in saved data (type, status, etc.) are canonical English; they are translated with tv() only when displaying Japanese.
 """
 import ctypes
 
 LANGS = {"ja": "日本語", "en": "English"}
 _lang = "ja"
 
-# 保存される正本の値(英語) → 日本語表示
+# Canonical stored value (English) -> Japanese display
 VALUES_JA = {
     "VST Instrument": "VST音源", "VST Effect": "VSTエフェクト", "Sample": "Sample",
     "Owned": "所有済み", "Wishlist": "ウィッシュリスト",
     "Purchased": "購入", "Limited-time free": "期間限定無料", "Free": "無料",
     "✔ Installed": "✔ 導入済", "Not installed": "未導入",
 }
-# 日本語表記 → 正本 (旧データ・CSV の読み込み用)
+# Japanese spelling -> canonical value (for loading legacy data / CSV)
 _JA_TO_CANON = {ja: en for en, ja in VALUES_JA.items() if ja != en}
 
-# key: (日本語, English)
+# key: (Japanese, English)
 _S = {
-    # --- 列 ---
+    # --- Columns ---
     "col.name": ("名前", "Name"), "col.vendor": ("メーカー", "Vendor"), "col.site": ("管理サイト", "Site"), "col.bundle": ("バンドル", "Bundle"),
     "col.type": ("種別", "Type"), "col.category": ("カテゴリ", "Category"), "col.genre": ("音楽ジャンル", "Genre"),
     "col.acquisition": ("入手", "Acquired"), "col.status": ("状態", "Status"), "col.dl": ("導入", "Installed"),
     "col.purchase_date": ("購入日", "Purchased on"), "col.url": ("URL", "URL"), "col.memo": ("メモ", "Notes"),
-    # --- メニュー ---
+    # --- Menu ---
     "menu.file": ("ファイル", "File"), "menu.edit": ("編集", "Edit"), "menu.settings": ("設定", "Settings"),
     "menu.import": ("インポート...", "Import..."),
     "menu.export_json": ("JSON でエクスポート...", "Export as JSON..."),
@@ -36,7 +36,7 @@ _S = {
     "menu.theme": ("テーマ", "Theme"), "menu.language": ("言語 / Language", "Language / 言語"),
     "menu.prefs": ("環境設定...", "Preferences..."),
     "theme.system": ("システム", "System"), "theme.light": ("ライト", "Light"), "theme.dark": ("ダーク", "Dark"),
-    # --- メイン画面 ---
+    # --- Main screen ---
     "search": ("検索", "Search"),
     "search_hint": ("名前・メーカー・サイト・バンドル・カテゴリ・ジャンル・メモ",
                     "name, vendor, site, bundle, category, genre, notes"),
@@ -141,7 +141,7 @@ _S = {
     "bulk.title": ("一括追加", "Bulk add"),
     "bulk.done": ("{n} 件追加しました（重複 {dup} 件はスキップ）。",
                   "Added {n} item(s) ({dup} duplicate(s) skipped)."),
-    # --- 追加/編集ダイアログ ---
+    # --- Add/edit dialog ---
     "edit.title_edit": ("項目を編集", "Edit item"), "edit.title_add": ("項目を追加", "Add item"),
     "f.name_req": ("名前 *", "Name *"), "f.site_ph": ("例: Plugin Boutique / Splice", "e.g. Plugin Boutique / Splice"),
     "f.date_ph": ("YYYY-MM-DD", "YYYY-MM-DD"),
@@ -158,7 +158,7 @@ _S = {
     "btn.today": ("今日", "Today"), "cal.title": ("日付を選択", "Pick a date"),
     "f.date_hint": ("2026-12-14 / 2026/12/14 / 20261214 など", "e.g. 2026-12-14 / 2026/12/14 / 20261214"),
     "err.url": ("URLは http:// または https:// で始めてください。", "The URL must start with http:// or https://."),
-    # --- 一括追加ダイアログ ---
+    # --- Bulk add dialog ---
     "bd.title": ("管理サイトから一括追加", "Bulk add from a site"),
     "bd.title_bundle": ("バンドルを追加", "Add bundle"),
     "bd.bundle_req": ("バンドル名 *", "Bundle name *"), "bd.bundle_opt": ("バンドル名", "Bundle name"),
@@ -182,7 +182,7 @@ _S = {
     "bd.none_found": ("新しい製品名の候補が見つかりませんでした。", "No new product names were found."),
     "bd.required": ("管理サイトと製品名は必須です。", "Site and product names are required."),
     "extract.title": ("抽出", "Extract"),
-    # --- 設定ダイアログ ---
+    # --- Settings dialog ---
     "set.title": ("設定", "Preferences"), "set.theme": ("テーマ", "Theme"),
     "set.data": ("データフォルダ", "Data folder"), "set.open": ("開く", "Open"),
     "set.scan": ("導入済み判定のスキャン対象フォルダ", "Folders scanned to detect installed items"),
@@ -206,7 +206,7 @@ _S = {
     "val.delete_used": ("「{name}」を使っている {n} 件の項目の「{field}」を空にします。削除しますか？",
                         "This will clear \"{field}\" on {n} item(s) that use \"{name}\". Delete it?"),
     "set.close": ("閉じる", "Close"),
-    # --- フィルタ ---
+    # --- Filters ---
     "flt.title": ("フィルタ", "Filter"), "flt.clear": ("すべて解除", "Clear all"), "flt.close": ("閉じる", "Close"),
     "flt.empty": ("(未設定)", "(none)"),
     # --- EULA / Store ---
@@ -221,7 +221,7 @@ _S = {
 
 
 def detect_lang() -> str:
-    """OSの表示言語から初期値を決める (日本語以外は英語)"""
+    """Pick the initial language from the OS display language (English for anything other than Japanese)"""
     try:
         return "ja" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0xFF == 0x11 else "en"
     except (AttributeError, OSError):
@@ -243,12 +243,12 @@ def t(key: str, **kw) -> str:
 
 
 def tv(value: str) -> str:
-    """保存値の表示用の訳 (未登録の自由入力はそのまま)"""
+    """Translation of a stored value for display (free text that is not registered is shown as is)"""
     return VALUES_JA.get(value, value) if _lang == "ja" else value
 
 
 def to_canon(value: str) -> str:
-    """日本語表記で書かれた旧データを、英語の正本に直す"""
+    """Convert legacy data written in Japanese into the English canonical form"""
     return _JA_TO_CANON.get(value, value)
 
 
@@ -257,5 +257,5 @@ def disp_list(values: list[str]) -> list[str]:
 
 
 def canon(shown: str, values: list[str]) -> str:
-    """表示された値 → 保存用の正本値"""
+    """Displayed value -> canonical value for saving"""
     return next((v for v in values if tv(v) == shown), to_canon(shown))

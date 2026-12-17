@@ -1,9 +1,9 @@
-"""Google ドライブ(appDataFolder)への保存: OAuth ログイン + REST。標準ライブラリのみ
+"""Saving to Google Drive (appDataFolder): OAuth login + REST. Standard library only.
 
-- OAuth 2.0 の「インストール済みアプリ」方式 (ループバック + PKCE)。パスワードは Google のページで入力し、
-  このアプリには渡らない。保存するのは更新トークンのみ (config/google_token.json)。
-- 使うスコープは drive.appdata (このアプリ専用の隠し領域だけ。利用者のドライブの他のファイルは見えない)。
-- OAuth クライアント情報 (client_id / client_secret) は config/google_oauth.json か環境変数で与える。
+- OAuth 2.0 "installed app" flow (loopback + PKCE). The password is entered on Google's page and never
+  reaches this app. Only the refresh token is stored (config/google_token.json).
+- The scope is drive.appdata (a hidden area dedicated to this app; other files in the user's Drive are not visible).
+- The OAuth client info (client_id / client_secret) comes from config/google_oauth.json or environment variables.
 """
 import base64
 import hashlib
@@ -36,7 +36,7 @@ class GoogleError(Exception):
     pass
 
 
-# ---------- 設定 / トークン ----------
+# ---------- Settings / token ----------
 def client_config() -> tuple[str, str] | None:
     cid, secret = os.environ.get("GOOGLE_CLIENT_ID", ""), os.environ.get("GOOGLE_CLIENT_SECRET", "")
     if not cid:
@@ -65,7 +65,7 @@ def _save_token(d: dict):
 
 
 def account_email() -> str:
-    """ログイン中なら Google アカウントのメールアドレス、未ログインなら空文字"""
+    """The Google account's email address if signed in, otherwise an empty string"""
     tok = _load_token()
     return tok.get("email", "") or ("?" if tok.get("refresh_token") else "")
 
@@ -93,12 +93,12 @@ def _form(url: str, fields: dict) -> dict:
     return json.loads(raw)
 
 
-# ---------- ログイン / ログアウト ----------
+# ---------- Login / logout ----------
 _access: dict = {"token": "", "exp": 0.0}
 
 
 def access_token() -> str:
-    """有効なアクセストークン (期限切れなら更新トークンで取り直す)"""
+    """A valid access token (re-obtained with the refresh token if expired)"""
     if _access["token"] and time.time() < _access["exp"] - 60:
         return _access["token"]
     refresh = _load_token().get("refresh_token")
@@ -118,7 +118,7 @@ def make_pkce() -> tuple[str, str]:
 
 
 def login(open_browser=webbrowser.open, timeout: int = 180) -> str:
-    """ブラウザで Google にログインし、メールアドレスを返す (ブロックするのでスレッドから呼ぶ)"""
+    """Sign in to Google in the browser and return the email address (blocks, so call it from a thread)"""
     cfg = client_config()
     if not cfg:
         raise GoogleError("OAuth client is not configured")
@@ -150,7 +150,7 @@ def login(open_browser=webbrowser.open, timeout: int = 180) -> str:
         "access_type": "offline", "prompt": "consent"})
     open_browser(url)
     try:
-        server.handle_request()  # 1回だけ待つ (timeout で打ち切り)
+        server.handle_request()  # Wait for a single request (give up on timeout)
     finally:
         server.server_close()
     if result.get("error") or not result.get("code"):
@@ -171,7 +171,7 @@ def login(open_browser=webbrowser.open, timeout: int = 180) -> str:
 
 
 def login_async(widget, on_done, open_browser=webbrowser.open):
-    """UI をブロックしないログイン。on_done(email, error) を UI スレッドで呼ぶ"""
+    """Non-blocking login. Calls on_done(email, error) on the UI thread."""
     def work():
         try:
             email, err = login(open_browser), None
@@ -187,7 +187,7 @@ def login_async(widget, on_done, open_browser=webbrowser.open):
 def logout():
     tok = _load_token().get("refresh_token")
     if tok:
-        try:  # 失効はベストエフォート (失敗してもローカルのトークンは消す)
+        try:  # Revocation is best effort (the local token is deleted even if it fails)
             _form(REVOKE_URL, {"token": tok})
         except GoogleError:
             pass
@@ -201,7 +201,7 @@ def _auth() -> dict:
 
 
 def list_files(prefix: str = "") -> list[dict]:
-    """appDataFolder 内のファイル [{id, name, modifiedTime}]"""
+    """Files in appDataFolder: [{id, name, modifiedTime}]"""
     files, page = [], ""
     while True:
         params = {"spaces": "appDataFolder", "pageSize": "100", "fields": "nextPageToken,files(id,name,modifiedTime)"}
@@ -225,7 +225,7 @@ def _multipart(meta: dict, content: bytes) -> tuple[bytes, str]:
 
 
 def upload(name: str, content: bytes) -> str:
-    """同名ファイルがあれば上書き、なければ作成。ファイル ID を返す"""
+    """Overwrite the file of the same name if it exists, otherwise create it. Returns the file ID."""
     existing = next((f for f in list_files(name) if f["name"] == name), None)
     if existing:
         body, ctype = _multipart({}, content)

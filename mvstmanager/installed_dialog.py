@@ -1,4 +1,4 @@
-"""導入済み(標準の VST3 フォルダ)のプラグインから、未登録のものを選んで登録するダイアログ"""
+"""Dialog to pick and register unregistered plugins from those installed (standard VST3 folders)"""
 from tkinter import messagebox, ttk
 
 from .constants import ACQUISITIONS, TYPES
@@ -56,7 +56,7 @@ class InstalledDialog(Dialog):
         self.render()
 
     def _unregistered(self, plugins: list[dict]) -> list[dict]:
-        """既に登録済み(名前が同じ。メーカー名の前置きは無視)のものを除く"""
+        """Exclude those already registered (same name; a vendor-name prefix is ignored)"""
         keys: set[str] = set()
         for i in self.app.store.items:
             n, v = norm_name(i["name"]), norm_name(i["vendor"])

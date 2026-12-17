@@ -1,4 +1,4 @@
-"""クラウドバックアップの設定・手動実行・復元 (Google アカウント / 同期フォルダ)"""
+"""Cloud backup settings, manual run and restore (Google account / sync folder)"""
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -23,7 +23,7 @@ class BackupDialog(Dialog):
         self.method.set(next(k for k, v in self.names.items() if v == mode(app.settings)))
         self.method.pack(side="left")
 
-        # --- Google アカウント ---
+        # --- Google account ---
         self.g_box = ttk.LabelFrame(self, text=t("bk.google"))
         self.g_box.pack(fill="x", padx=16, pady=8)
         self.g_status = ttk.Label(self.g_box, wraplength=540, justify="left")
@@ -37,7 +37,7 @@ class BackupDialog(Dialog):
         self.g_note = ttk.Label(self.g_box, style="Muted.TLabel", wraplength=540, justify="left")
         self.g_note.pack(anchor="w", padx=10, pady=(0, 8))
 
-        # --- 同期フォルダ ---
+        # --- Sync folder ---
         self.f_box = ttk.LabelFrame(self, text=t("bk.folder_mode"))
         self.f_box.pack(fill="x", padx=16, pady=4)
         self.folder_lbl = ttk.Label(self.f_box, style="Muted.TLabel", wraplength=540, justify="left")
@@ -60,7 +60,7 @@ class BackupDialog(Dialog):
         ttk.Button(self, text=t("set.close"), command=self.destroy).pack(pady=(4, 12))
         self.refresh()
 
-    # ---- 表示 ----
+    # ---- Display ----
     def refresh(self):
         s = self.app.settings
         d = backup_dir(s)
@@ -79,7 +79,7 @@ class BackupDialog(Dialog):
                     w.configure(state="normal" if on and w not in (self.login_btn, self.logout_btn) else "disabled")
                 except tk.TclError:
                     pass
-        if is_google:  # ログイン/ログアウトは状態に応じた有効・無効を再適用
+        if is_google:  # Re-apply enabled/disabled states of login/logout for the current state
             self.login_btn.configure(state="disabled" if email or not gd.is_configured() else "normal")
             self.logout_btn.configure(state="normal" if email else "disabled")
 
@@ -89,7 +89,7 @@ class BackupDialog(Dialog):
             yield c
             yield from BackupDialog._descendants(c)
 
-    # ---- 操作 ----
+    # ---- Actions ----
     def _on_method(self, shown):
         self.app.settings["backup_mode"] = self.names[shown]
         save_settings(self.app.settings)
@@ -162,7 +162,7 @@ class BackupDialog(Dialog):
 
 
 class PickDialog(Dialog):
-    """復元するバックアップを一覧から選ぶ"""
+    """Pick the backup to restore from a list"""
 
     def __init__(self, master, entries, on_pick):
         super().__init__(master, t("bk.restore"), "460x340")

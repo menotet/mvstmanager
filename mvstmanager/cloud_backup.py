@@ -1,8 +1,8 @@
-"""クラウドへのバックアップ: Google アカウント(Google ドライブ) または 同期フォルダ
+"""Cloud backup: Google account (Google Drive) or a sync folder
 
-どちらの方式でも、アプリが扱うのは items.json のコピーだけ。
-- google: 利用者の Google アカウントでログインし、アプリ専用領域(appDataFolder)に保存する。
-- folder: OneDrive / Dropbox 等の同期フォルダにコピーし、転送は各同期アプリに任せる。
+With either method, the app only handles a copy of items.json.
+- google: sign in with the user's Google account and save to the app-specific area (appDataFolder).
+- folder: copy into a sync folder such as OneDrive / Dropbox and leave the transfer to that sync app.
 """
 import json
 import os
@@ -16,7 +16,7 @@ from . import google_drive as gd
 from .constants import DATA_FILE
 
 BACKUP_SUBDIR = "AudioCatalog_Backup"
-KEEP_DATED = 14  # 日付付きバックアップを残す数
+KEEP_DATED = 14  # Number of dated backups to keep
 LATEST = "items_latest.json"
 
 
@@ -25,7 +25,7 @@ def mode(settings: dict) -> str:
 
 
 def detect_sync_folders() -> list[tuple[str, str]]:
-    """同期フォルダの候補 (名前, パス)。存在するものだけ"""
+    """Sync folder candidates (name, path); only those that exist"""
     home = Path.home()
     cands = [("OneDrive", os.environ.get("OneDrive", "")),
              ("OneDrive", os.environ.get("OneDriveConsumer", "")),
@@ -48,14 +48,14 @@ def backup_dir(settings: dict) -> Path | None:
 
 
 def backup_ready(settings: dict) -> bool:
-    """バックアップ先の準備ができているか"""
+    """Whether the backup destination is ready"""
     if mode(settings) == "google":
         return gd.is_logged_in()
     return backup_dir(settings) is not None
 
 
 def backup_now(settings: dict, src: Path = DATA_FILE) -> str:
-    """items.json をバックアップする。失敗時は OSError / GoogleError。保存先の説明を返す"""
+    """Back up items.json. Raises OSError / GoogleError on failure. Returns a description of the destination."""
     if not src.exists():
         raise OSError("nothing to back up")
     return _backup_google(src) if mode(settings) == "google" else _backup_folder(settings, src)
@@ -78,22 +78,22 @@ def _backup_google(src: Path) -> str:
 def _backup_folder(settings: dict, src: Path) -> str:
     dest = backup_dir(settings)
     if not Path(settings["backup_dir"]).is_dir():
-        raise OSError(f"folder not found: {settings['backup_dir']}")  # 外した同期ドライブ等に誤って作らない
+        raise OSError(f"folder not found: {settings['backup_dir']}")  # Do not create it by mistake on a detached sync drive etc.
     dest.mkdir(parents=True, exist_ok=True)
     tmp = dest / (LATEST + ".tmp")
     shutil.copy2(src, tmp)
-    tmp.replace(dest / LATEST)  # 同期中に半端なファイルが見えないよう、置き換えで書く
+    tmp.replace(dest / LATEST)  # Write by replacing so a half-written file is never visible while syncing
     shutil.copy2(src, dest / _dated_name())
     for old in sorted(dest.glob("items_2*.json"))[:-KEEP_DATED]:
         old.unlink(missing_ok=True)
     return str(dest)
 
 
-# ---------- 復元 ----------
+# ---------- Restore ----------
 @dataclass
 class BackupEntry:
     label: str
-    read: Callable[[], list[dict]]  # 項目の一覧を返す (失敗時は例外)
+    read: Callable[[], list[dict]]  # Return the list of items (raises on failure)
 
 
 def parse_items(raw: bytes | str) -> list[dict]:
@@ -105,7 +105,7 @@ def parse_items(raw: bytes | str) -> list[dict]:
 
 
 def list_entries(settings: dict) -> list[BackupEntry]:
-    """復元できるバックアップ (新しい順)"""
+    """Backups that can be restored (newest first)"""
     if mode(settings) == "google":
         files = sorted(gd.list_files("items_"), key=lambda f: f["name"], reverse=True)
         return [BackupEntry(f"{f['name']}   ({f.get('modifiedTime', '')[:16].replace('T', ' ')})",

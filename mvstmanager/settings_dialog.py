@@ -1,4 +1,4 @@
-"""環境設定ダイアログ(テーマ・データフォルダ・スキャン対象フォルダ)"""
+"""Preferences dialog (theme, data folder, scan target folders)"""
 import os
 from pathlib import Path
 import tkinter as tk
@@ -67,7 +67,7 @@ class SettingsDialog(Dialog):
         def cb(shown):
             self.app.set_theme(names[shown])
             self.destroy()
-            self.app.after(60, self.app.open_settings)  # 新しい配色で開き直す
+            self.app.after(60, self.app.open_settings)  # Reopen with the new colors
         return cb
 
     def render_paths(self):

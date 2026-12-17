@@ -1,4 +1,4 @@
-"""管理サイト(1URL)・バンドルに紐づく複数製品の一括追加ダイアログ"""
+"""Dialog for adding many products at once, tied to one management site (one URL) or bundle"""
 from tkinter import messagebox, ttk
 
 from .constants import ACQUISITIONS, STATUSES, TYPES
@@ -8,8 +8,8 @@ from .ui import Choice, Dialog, text_widget
 
 
 class BulkAddDialog(Dialog):
-    """管理サイトのマイページ等を開いて見ながら、製品名を1行1件で貼り付けて登録する。
-    共通項目(サイト・URL・メーカー・バンドル・種別…)は全件に同じ値が入る。"""
+    """Open the management site's account page and paste product names, one per line, to register them.
+    Fields common to all (site, URL, vendor, bundle, type, ...) get the same value for every item."""
 
     def __init__(self, master, on_ok, defaults: dict | None = None, bundle_mode: bool = False):
         super().__init__(master, t("bd.title_bundle") if bundle_mode else t("bd.title"), "560x700", resizable=True)
@@ -74,7 +74,7 @@ class BulkAddDialog(Dialog):
     def paste_extract(self):
         try:
             text = self.clipboard_get()
-        except Exception:  # noqa: BLE001  (空・非テキスト)
+        except Exception:  # noqa: BLE001  (empty or non-text)
             messagebox.showinfo(t("extract.title"), t("bd.no_clip"), parent=self)
             return
         found = extract_product_names(text)

@@ -1,4 +1,4 @@
-"""表示する列を選ぶポップアップ (クリックしても閉じず、チェックが常に見える)"""
+"""Popup for choosing visible columns (stays open on click; the checks are always visible)"""
 from tkinter import ttk
 
 from .constants import COLUMNS
@@ -17,10 +17,10 @@ class ColumnsPopup(Dialog):
                                  variable=app.col_vars[key] if key != "name" else None,
                                  command=app.apply_columns)
             if key == "name":
-                cb.state(["selected", "disabled"])  # 名前は常に表示
+                cb.state(["selected", "disabled"])  # The name is always shown
             cb.pack(anchor="w", pady=2)
         ttk.Button(self, text=t("flt.close"), command=self.destroy).pack(pady=(0, 10))
-        # ボタンの真下 (メニューから開いた場合はウィンドウの左上付近) に表示
+        # Show right below the button (near the window's top-left when opened from the menu)
         self.update_idletasks()
         if anchor is not None:
             x, y = anchor.winfo_rootx(), anchor.winfo_rooty() + anchor.winfo_height() + 4

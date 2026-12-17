@@ -1,11 +1,11 @@
-"""プルダウンメニューバー"""
+"""Pull-down menu bar"""
 import tkinter as tk
 
 from .i18n import LANGS, get_lang, t
 
 
 def build_menubar(app) -> tuple[tk.StringVar, tk.StringVar]:
-    """app にメニューバーを設定し、(テーマ用, 言語用) の StringVar を返す"""
+    """Set the menu bar on app and return the StringVars (for theme, for language)"""
     mb = tk.Menu(app)
 
     m_file = tk.Menu(mb, tearoff=0)

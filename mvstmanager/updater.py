@@ -1,9 +1,9 @@
-"""アップデート機能 (標準ライブラリのみ)
+"""Update feature (standard library only)
 
-更新元は GitHub の git ブランチ: release チャンネル = release ブランチ、beta チャンネル = beta ブランチ。
-ブランチ上の mvstmanager/version.py の VERSION が手元より新しければ更新あり。
-更新は、ブランチの zip を取得してアプリのコード(mvstmanager/ と main.py)だけを置き換える。
-データ(Documents/AudioCatalog)と config/ には触れない。
+The update source is a git branch on GitHub: release channel = release branch, beta channel = beta branch.
+An update is available if VERSION in mvstmanager/version.py on the branch is newer than the local one.
+The update downloads the branch zip and replaces only the app code (mvstmanager/ and main.py).
+Data (Documents/AudioCatalog) and config/ are left untouched.
 """
 import io
 import re
@@ -29,7 +29,7 @@ class UpdateError(Exception):
 
 
 def parse_version(s: str) -> tuple:
-    """'1.2.3' や '1.2.3-beta.4' を比較可能なタプルにする (beta は同番号の正式版より古い)"""
+    """Turn '1.2.3' or '1.2.3-beta.4' into a comparable tuple (a beta is older than the release with the same number)"""
     m = re.match(r"^\s*v?(\d+(?:\.\d+)*)(?:[-+.]?(?:beta|b)\.?(\d+)?)?\s*$", s or "", re.I)
     if not m:
         raise UpdateError(f"bad version: {s!r}")
@@ -67,13 +67,13 @@ def remote_version(channel: str) -> str:
 
 
 def check(channel: str) -> tuple[str, bool]:
-    """(ブランチ上のバージョン, 更新があるか)"""
+    """(version on the branch, whether an update is available)"""
     rv = remote_version(channel)
     return rv, parse_version(rv) > parse_version(VERSION)
 
 
 def can_self_update() -> bool:
-    """ソースから実行しているときだけ、コードを置き換えられる (exe 化後は不可)"""
+    """The code can be replaced only when running from source (not after freezing to an exe)"""
     return not getattr(sys, "frozen", False) and (PROJECT_ROOT / APP_DIR).is_dir()
 
 
@@ -87,7 +87,7 @@ def _safe_target(root: Path, rel: str) -> Path | None:
 
 
 def apply_update(channel: str, backup_dir: Path) -> str:
-    """ブランチの zip を取得してコードを置き換える。失敗時は元に戻す。取り込んだバージョンを返す"""
+    """Download the branch zip and replace the code; restore the previous code on failure. Returns the installed version."""
     if not can_self_update():
         raise UpdateError("self-update is only available when running from source")
     url = f"https://github.com/{REPO}/archive/refs/heads/{branch_of(channel)}.zip"
@@ -99,7 +99,7 @@ def apply_update(channel: str, backup_dir: Path) -> str:
     if not names:
         raise UpdateError("empty archive")
     top = names[0].split("/", 1)[0] + "/"
-    wanted: dict[str, str] = {}  # zip 内の名前 → PROJECT_ROOT からの相対パス
+    wanted: dict[str, str] = {}  # name inside the zip -> path relative to PROJECT_ROOT
     for n in names:
         if not n.startswith(top):
             continue
@@ -114,7 +114,7 @@ def apply_update(channel: str, backup_dir: Path) -> str:
     m = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', zf.read(ver_name).decode("utf-8"), re.M)
     new_version = m.group(1) if m else "?"
 
-    # 旧コードを退避してから置き換える
+    # Back up the old code before replacing it
     if backup_dir.exists():
         shutil.rmtree(backup_dir)
     backup_dir.mkdir(parents=True)
@@ -124,7 +124,7 @@ def apply_update(channel: str, backup_dir: Path) -> str:
         if (PROJECT_ROOT / f).is_file():
             shutil.copy2(PROJECT_ROOT / f, backup_dir / f)
     try:
-        # 新しい版にないファイルが残らないよう、コード用フォルダは一度空にする
+        # Empty the code folder first so files absent from the new version do not linger
         for p in old_app.iterdir():
             if p.name == "__pycache__":
                 continue
@@ -152,13 +152,13 @@ def _restore(backup_dir: Path):
 
 
 def run_async(fn, done, tk_root):
-    """fn() を別スレッドで実行し、done(result, error) を Tk のスレッドで呼ぶ"""
+    """Run fn() in another thread and call done(result, error) on the Tk thread"""
     def work():
         try:
             res, err = fn(), None
         except UpdateError as e:
             res, err = None, str(e)
-        except Exception as e:  # 想定外でも UI は固まらせない
+        except Exception as e:  # Never freeze the UI, even on unexpected errors
             res, err = None, f"{type(e).__name__}: {e}"
         try:
             tk_root.after(0, lambda: done(res, err))

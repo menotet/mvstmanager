@@ -1,4 +1,4 @@
-"""URLからページ情報(タイトル等)を取得"""
+"""Fetch page information (title etc.) from a URL"""
 import re
 import urllib.request
 from html.parser import HTMLParser
@@ -9,7 +9,7 @@ FETCH_UA = "Mozilla/5.0 (compatible; AudioCatalog/1.0)"
 
 
 class _MetaParser(HTMLParser):
-    """<title> と og:/description メタ情報だけを拾う軽量パーサ"""
+    """Lightweight parser that picks up only <title> and og:/description meta information"""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -36,7 +36,7 @@ class _MetaParser(HTMLParser):
 
 
 def fetch_page_info(url: str) -> dict:
-    """URLのページから name / site の候補を取得する。失敗時は例外。"""
+    """Get name / site candidates from the page at the URL. Raises on failure."""
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError("URLは http:// または https:// で始めてください。")
     req = urllib.request.Request(url, headers={"User-Agent": FETCH_UA, "Accept-Language": "ja,en;q=0.8"})

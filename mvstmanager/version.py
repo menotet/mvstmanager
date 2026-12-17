@@ -1,6 +1,6 @@
-"""アプリのバージョンと更新元(GitHub)の定義"""
+"""App version and update source (GitHub) definitions"""
 VERSION = "0.1.0"
 REPO = "menotet/mvstmanager"
-# 更新チャンネル → git のブランチ名
+# Update channel -> git branch name
 CHANNELS = {"release": "release", "beta": "beta"}
 DEFAULT_CHANNEL = "release"

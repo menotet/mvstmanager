@@ -1,4 +1,4 @@
-"""標準 tkinter/ttk だけで作る軽量UIの共通部品 (テーマ・ダイアログ・選択ボタン等)"""
+"""Shared parts of the lightweight UI built with plain tkinter/ttk (themes, dialogs, choice buttons, etc.)"""
 import calendar
 import re
 import tkinter as tk
@@ -23,7 +23,7 @@ def palette() -> dict:
 
 
 def system_mode() -> str:
-    """Windows の「アプリのモード」から light / dark を判定"""
+    """Detect light / dark from the Windows app mode setting"""
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
@@ -34,7 +34,7 @@ def system_mode() -> str:
 
 
 def apply_theme(root: tk.Misc, mode: str):
-    """mode: system / light / dark。ttk のスタイルと tk 標準部品の既定色を設定する"""
+    """mode: system / light / dark. Set the ttk styles and the default colors of standard tk widgets."""
     global _pal
     _pal = PALETTES[system_mode() if mode == "system" else mode]
     p = _pal
@@ -53,7 +53,7 @@ def apply_theme(root: tk.Misc, mode: str):
     s.configure("TCombobox", fieldbackground=p["field"], background=p["btn"], foreground=p["fg"],
                 arrowcolor=p["fg"], insertcolor=p["fg"])
     s.map("TCombobox", fieldbackground=[("readonly", p["field"])], foreground=[("readonly", p["fg"])])
-    for w in ("TCheckbutton", "TRadiobutton"):  # チェック/選択の印は常に見えるよう、背景と印の色を明示
+    for w in ("TCheckbutton", "TRadiobutton"):  # Set the background and mark colors explicitly so check/selection marks are always visible
         s.configure(w, background=p["bg"], foreground=p["fg"], indicatorbackground=p["field"],
                     indicatorforeground=p["fg"], indicatorcolor=p["field"])
         s.map(w, indicatorcolor=[("selected", p["sel"]), ("!selected", p["field"])],
@@ -63,11 +63,11 @@ def apply_theme(root: tk.Misc, mode: str):
     s.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["fg"],
                 rowheight=26, borderwidth=0)
     s.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", "#ffffff")])
-    # 見出しにも枠線を付け、列の区切りを見分けやすくする
+    # Give headings borders too so column boundaries are easy to see
     s.configure("Treeview.Heading", background=p["head"], foreground=p["fg"], relief="solid", borderwidth=1,
                 bordercolor=p["border"], lightcolor=p["head"], darkcolor=p["head"], padding=(6, 3))
     s.map("Treeview.Heading", background=[("active", p["head"])])
-    # つまみが溝と見分けられるよう、つまみは濃い色・溝は薄い色にする
+    # Dark thumb and light trough so the thumb stands out
     s.configure("TScrollbar", background=p["border"], troughcolor=p["head"], bordercolor=p["head"],
                 arrowcolor=p["fg"], gripcount=0)
     s.map("TScrollbar", background=[("active", p["muted"]), ("pressed", p["muted"])])
@@ -78,7 +78,7 @@ def apply_theme(root: tk.Misc, mode: str):
         for k, v in opts.items():
             root.option_add(f"*{w}.{k}", v)
     root.option_add("*Menu.relief", "flat")
-    # チェック/ラジオの印がマウスオーバーしなくても見えるよう、背景と区別できる色にする
+    # Use a color distinct from the background so check/radio marks are visible without hovering
     root.option_add("*Menu.selectColor", p["fg"])
 
 
@@ -90,7 +90,7 @@ def text_widget(parent, **kw) -> tk.Text:
 
 
 class Dialog(tk.Toplevel):
-    """モーダルな子ウィンドウの共通土台"""
+    """Common base for modal child windows"""
 
     def __init__(self, master, title: str, size: str, resizable: bool = False):
         super().__init__(master, bg=_pal["bg"])
@@ -104,11 +104,11 @@ class Dialog(tk.Toplevel):
         try:
             self.grab_set()
         except tk.TclError:
-            pass  # 既に閉じられた
+            pass  # Already closed
 
 
 class Choice(ttk.Frame):
-    """横並びのラジオボタンによる単一選択 (get/set)"""
+    """Single choice with side-by-side radio buttons (get/set)"""
 
     def __init__(self, parent, values: list[str], command=None):
         super().__init__(parent)
@@ -126,7 +126,7 @@ class Choice(ttk.Frame):
 
 
 class ScrollFrame(ttk.Frame):
-    """縦スクロールできる領域。中身は .body に配置する"""
+    """Vertically scrollable area; place the content in .body"""
 
     def __init__(self, parent, width=260, height=300):
         super().__init__(parent)
@@ -147,8 +147,8 @@ class ScrollFrame(ttk.Frame):
 
 
 def parse_date(text: str) -> str | None:
-    """ゆるい日付入力を YYYY-MM-DD に直す。空文字は "" 、解釈できなければ None。
-    対応例: 2026-12-14 / 2026/12/14 / 2026.12.14 / 20261214 / 2026年12月14日 / 12/14 (今年)"""
+    """Normalize lenient date input to YYYY-MM-DD. Empty input gives ""; unparseable input gives None.
+    Examples: 2026-12-14 / 2026/12/14 / 2026.12.14 / 20261214 / 2026年12月14日 / 12/14 (this year)"""
     s = text.strip().translate(str.maketrans("０１２３４５６７８９－／．", "0123456789-/."))
     if not s:
         return ""
@@ -159,7 +159,7 @@ def parse_date(text: str) -> str | None:
             y, m, d = int(nums[0][:4]), int(nums[0][4:6]), int(nums[0][6:])
         elif len(nums) == 3 and len(nums[0]) == 4:
             y, m, d = map(int, nums)
-        elif len(nums) == 2:  # 月/日 → 今年
+        elif len(nums) == 2:  # month/day -> this year
             y, (m, d) = date.today().year, map(int, nums)
         else:
             return None
@@ -169,7 +169,7 @@ def parse_date(text: str) -> str | None:
 
 
 class DateField(ttk.Frame):
-    """日付入力: ゆるい書式で入力 + 「今日」ボタン + カレンダー選択"""
+    """Date input: lenient format entry + "Today" button + calendar picker"""
 
     def __init__(self, parent, value: str = ""):
         super().__init__(parent)
@@ -188,7 +188,7 @@ class DateField(ttk.Frame):
             self.var.set(d)
 
     def value(self) -> str | None:
-        """正規化した日付。空なら ""、解釈できなければ None"""
+        """The normalized date: "" if empty, None if unparseable"""
         return parse_date(self.var.get())
 
     def open_calendar(self):

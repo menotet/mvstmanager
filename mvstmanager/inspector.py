@@ -1,4 +1,4 @@
-"""一覧で選んだ項目の詳細を表示する右側のパネル"""
+"""Right-hand panel showing the details of the item selected in the list"""
 import tkinter as tk
 import webbrowser
 from tkinter import ttk
@@ -6,7 +6,7 @@ from tkinter import ttk
 from .i18n import t, tv
 from .ui import ScrollFrame, palette
 
-# 詳細に並べる項目 (空の項目は表示しない)
+# Fields listed in the details (empty fields are not shown)
 DETAIL_KEYS = ["vendor", "site", "bundle", "type", "category", "genre", "acquisition", "status", "dl",
                "purchase_date", "url", "memo"]
 

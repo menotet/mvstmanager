@@ -1,4 +1,4 @@
-"""項目の追加/編集ダイアログ"""
+"""Add/edit item dialog"""
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -67,7 +67,7 @@ class EditDialog(Dialog):
         ttk.Button(bar, text=t("btn.save"), command=self.submit).pack(side="left", padx=6)
         ttk.Button(bar, text=t("btn.cancel"), command=self.destroy).pack(side="left", padx=6)
         self.name.focus()
-        # URL欄に貼り付けたら自動で取得 (空欄のみ反映)
+        # Fetch automatically when a URL is pasted (fills empty fields only)
         self.url.bind("<<Paste>>", lambda e: self.after(50, self.fetch_from_url), add="+")
         if autofetch:
             self.after(200, self.fetch_from_url)
@@ -104,7 +104,7 @@ class EditDialog(Dialog):
             try:
                 self.after(0, lambda: self._on_fetched(result, err))
             except (tk.TclError, RuntimeError):
-                pass  # ダイアログが既に閉じられた
+                pass  # The dialog has already been closed
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -116,7 +116,7 @@ class EditDialog(Dialog):
             self.fetch_msg.configure(text=t("fetch.fail", err=err))
             return
         filled = []
-        # 入力済みの欄は上書きしない
+        # Do not overwrite fields that already have input
         for key, widget in (("name", self.name), ("site", self.site)):
             if info[key] and not widget.get().strip():
                 widget.insert(0, info[key])

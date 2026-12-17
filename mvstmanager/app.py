@@ -1,4 +1,4 @@
-"""メインウィンドウ"""
+"""Main window"""
 import threading
 import tkinter as tk
 import webbrowser
@@ -30,17 +30,17 @@ from .values_dialog import all_values, seed_defaults
 from .ui import apply_theme, palette
 
 
-MIN_COL_WIDTH = 30  # 列を細くできる下限(px)
-FILL_COL = "_fill"  # 余白を吸収する右端の空の列
+MIN_COL_WIDTH = 30  # Minimum column width (px)
+FILL_COL = "_fill"  # Empty rightmost column that absorbs spare width
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.withdraw()  # 初期描画の間は隠してちらつきを防ぐ
+        self.withdraw()  # Keep hidden during the first draw to avoid flicker
         self.settings = load_settings()
         set_lang(self.settings.get("lang") or detect_lang())
-        if seed_defaults(self.settings):  # 初回のみ、カテゴリ・音楽ジャンルの初期値を登録
+        if seed_defaults(self.settings):  # First run only: register the default categories and genres
             save_settings(self.settings)
         apply_theme(self, self.settings.get("theme", "system"))
         self.title("VST & Sample Manager")
@@ -48,16 +48,16 @@ class App(tk.Tk):
         self.minsize(820, 420)
         self.store = Store()
         self.sort_key, self.sort_rev = "name", False
-        self.scan_blob: str | None = None  # None = 未スキャン
+        self.scan_blob: str | None = None  # None = not scanned yet
         self.scan_gen = 0
-        # 項目ごとのフィルタ: 空集合 = 絞り込みなし
+        # Per-field filters: empty set = no filtering
         self.filters: dict[str, set[str]] = {key: set() for key, _, _ in SECTIONS}
         self._filter_win = None
         self._columns_win = None
-        self._dl_cache: dict[tuple[str, str], str] = {}  # (名前, メーカー) → 導入状態
+        self._dl_cache: dict[tuple[str, str], str] = {}  # (name, vendor) -> install state
         self._search_job = None
         self._backup_job = None
-        # 表示する列 (name は常に表示) と詳細パネルの表示状態。設定から復元する
+        # Visible columns (name is always shown) and the detail panel state; restored from settings
         saved_cols = self.settings.get("columns")
         self.col_vars = {k: tk.BooleanVar(value=saved_cols is None or k in saved_cols)
                          for k, _ in COLUMNS if k != "name"}
@@ -76,7 +76,7 @@ class App(tk.Tk):
         self.refresh()
 
     def rebuild_ui(self):
-        """言語・テーマの変更を反映するため、画面を作り直す"""
+        """Rebuild the UI to apply a language or theme change"""
         for win in (self._filter_win, self._columns_win):
             if win is not None and win.winfo_exists():
                 win.destroy()
@@ -94,7 +94,7 @@ class App(tk.Tk):
         self.after(10, self.rebuild_ui)
 
     def _eula_gate(self):
-        """初回起動時は使用許諾を表示。同意しなければ終了。"""
+        """Show the license agreement on first launch; quit if it is not accepted."""
         if ensure_eula_accepted(self):
             self.start_scan()
             self._startup_update_check()
@@ -116,7 +116,7 @@ class App(tk.Tk):
         ttk.Label(bar, text=t("search_hint"), style="Muted.TLabel").pack(side="left", padx=12)
 
     def _on_search(self):
-        """入力のたびに全再描画しないよう、少し待ってからまとめて反映"""
+        """Wait briefly and apply once, instead of redrawing on every keystroke"""
         if self._search_job:
             self.after_cancel(self._search_job)
         self._search_job = self.after(150, self.refresh)
@@ -131,9 +131,9 @@ class App(tk.Tk):
         n = sum(len(s) for s in self.filters.values())
         self.filter_btn.configure(text=f"{t('filter')} ({n}) ▾" if n else f"{t('filter')} ▾")
 
-    # ---------- 列の表示切替 / 詳細パネル ----------
+    # ---------- Column visibility / detail panel ----------
     def open_columns(self, anchor=None):
-        """列の選択ポップアップ。もう一度呼ぶと閉じる"""
+        """Column chooser popup; calling it again closes it"""
         if self._columns_win is not None and self._columns_win.winfo_exists():
             self._columns_win.destroy()
             return
@@ -172,22 +172,22 @@ class App(tk.Tk):
         self.tree = ttk.Treeview(wrap, columns=[c[0] for c in COLUMNS] + [FILL_COL], show="headings", selectmode="browse")
         for key, w in COLUMNS:
             self.tree.heading(key, text=t(f"col.{key}"), command=lambda k=key: self.sort_by(k))
-            # 既定の幅は w。ドラッグで細くできるよう最小幅は小さく取る。列が多いときは横スクロールで見る。
-            # どの列も伸縮させない(伸縮する列があると、細くしても余白を埋めて元に戻ってしまう)
+            # Default width is w. The minimum width is small so columns can be dragged narrower; with many columns, scroll horizontally.
+            # No column stretches (a stretching column would refill the spare space and undo narrowing)
             self.tree.column(key, width=w, minwidth=MIN_COL_WIDTH, stretch=False)
-        # 余白は右端の空の列が吸収する
+        # Spare width is absorbed by the empty rightmost column
         self.tree.heading(FILL_COL, text="")
         self.tree.column(FILL_COL, width=20, minwidth=0, stretch=True)
         vsb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
-        def on_xscroll(first, last):  # 横スクロールに合わせて列の区切り線も動かす
+        def on_xscroll(first, last):  # Move the column separators along with horizontal scrolling
             hsb.set(first, last)
             self._schedule_separators()
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=on_xscroll)
         self._sep_lines: list[tk.Frame] = []
         self._sep_job = None
         self.tree.bind("<Configure>", lambda e: self._schedule_separators(), add="+")
-        self.tree.bind("<B1-Motion>", lambda e: self._schedule_separators(), add="+")  # 列幅をドラッグ中
+        self.tree.bind("<B1-Motion>", lambda e: self._schedule_separators(), add="+")  # While dragging a column width
         wrap.rowconfigure(0, weight=1)
         wrap.columnconfigure(0, weight=1)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -223,17 +223,17 @@ class App(tk.Tk):
         self.settings["theme"] = mode
         save_settings(self.settings)
         apply_theme(self, mode)
-        self.after(10, self.rebuild_ui)  # メニューの実行中に自分自身を壊さないよう少し遅らせる
+        self.after(10, self.rebuild_ui)  # Delay slightly so the menu does not destroy itself while running
 
     def open_settings(self):
         SettingsDialog(self)
 
-    # ---------- 導入済み判定 ----------
+    # ---------- Installed detection ----------
     def add_from_installed(self):
         InstalledDialog(self)
 
     def scan_paths(self) -> list[str]:
-        """スキャン対象: 標準の VST3 フォルダ(設定で無効化可) + 自分で追加したフォルダ"""
+        """Scan targets: the standard VST3 folders (can be disabled in settings) + folders the user added"""
         paths = vst3_default_dirs() if self.settings.get("scan_vst3", True) else []
         for p in self.settings.get("scan_paths", []):
             if p and p not in paths:
@@ -255,7 +255,7 @@ class App(tk.Tk):
 
     def _on_scanned(self, gen, blob, n_paths):
         if gen != self.scan_gen:
-            return  # 新しいスキャンが始まっている
+            return  # A newer scan has started
         self.scan_blob = blob
         self._dl_cache.clear()
         self.scan_label.configure(text=t("scanned", n=n_paths))
@@ -269,7 +269,7 @@ class App(tk.Tk):
             return self._dl_cache[k]
         return item[key]
 
-    # ---------- 一覧 ----------
+    # ---------- List ----------
     def visible(self):
         q = self.q.get().strip().lower()
         active = {k: v for k, v in self.filters.items() if v and not (k == "dl" and self.scan_blob is None)}
@@ -295,20 +295,20 @@ class App(tk.Tk):
             mark = (" ▼" if self.sort_rev else " ▲") if key == self.sort_key else ""
             self.tree.heading(key, text=t(f"col.{key}") + mark)
         if prev and self.tree.exists(prev[0]):
-            self.tree.selection_set(prev[0])  # 再描画しても選択を保つ
+            self.tree.selection_set(prev[0])  # Keep the selection across redraws
         self.update_inspector()
         self.count.configure(text=t("count", n=len(rows), total=len(self.store.items)))
         self._update_filter_label()
         self._schedule_separators()
 
-    # ---------- 列の区切り線 ----------
+    # ---------- Column separator lines ----------
     def _schedule_separators(self):
         if self._sep_job is None:
             self._sep_job = self.after_idle(self._draw_separators)
 
     def _draw_separators(self):
-        """ttk の一覧は列の縦線を描けないので、各列の右端に細い線を重ねる。
-        見出し部分には重ねない(見出しの境界は列幅のドラッグ操作に使うため)"""
+        """A ttk Treeview cannot draw vertical column lines, so overlay a thin line at each column's right edge.
+        Do not overlay the heading (heading borders are used for dragging column widths)."""
         self._sep_job = None
         if not self.tree.winfo_exists():
             return
@@ -344,7 +344,7 @@ class App(tk.Tk):
         sel = self.tree.selection()
         return next((i for i in self.store.items if i["id"] == sel[0]), None) if sel else None
 
-    # ---------- 項目操作 ----------
+    # ---------- Item actions ----------
     def _add_done(self, d):
         self.store.add(d)
         self.commit()
@@ -353,7 +353,7 @@ class App(tk.Tk):
         EditDialog(self, None, self._add_done)
 
     def _choices(self, key: str) -> list[str]:
-        """入力欄の候補: 手動登録した値 + これまでに入力された値 (標準の候補は持たない)"""
+        """Suggestions for input fields: manually registered values + values entered so far (no built-in suggestions)"""
         return all_values(self, key)
 
     def genre_choices(self) -> list[str]:
@@ -366,7 +366,7 @@ class App(tk.Tk):
         return self._choices("category")
 
     def _bulk_dialog(self, bundle_mode: bool):
-        # 選択中の項目があれば、そのサイト・メーカー等を初期値にする
+        # If an item is selected, use its site, vendor, etc. as defaults
         sel = self.selected()
         keys = ("site", "url", "vendor", "type", "category", "genre", "acquisition", "status")
         defaults = {k: sel[k] for k in keys} if sel else None
@@ -388,9 +388,9 @@ class App(tk.Tk):
         self._bulk_dialog(True)
 
     def on_paste(self, _event=None):
-        """一覧画面でURLを貼り付けたら、取得して確認・編集ダイアログを開く"""
+        """When a URL is pasted on the list screen, fetch it and open the confirm/edit dialog"""
         if isinstance(self.focus_get(), (tk.Entry, tk.Text)):
-            return  # 検索欄などへの通常の貼り付けを妨げない
+            return  # Do not interfere with normal pasting into the search box etc.
         try:
             text = self.clipboard_get().strip()
         except tk.TclError:
@@ -434,12 +434,12 @@ class App(tk.Tk):
             self.schedule_backup()
         self.refresh()
 
-    # ---------- アップデート ----------
+    # ---------- Update ----------
     def open_update(self, auto_check: bool = False):
         UpdateDialog(self, auto_check)
 
     def _startup_update_check(self):
-        """起動時の確認 (有効時のみ)。新しい版があるときだけダイアログを出し、失敗は黙って無視する"""
+        """Startup check (only when enabled). Show the dialog only if a newer version exists; ignore failures silently."""
         if not self.settings.get("update_auto", True):
             return
         ch = self.settings.get("update_channel", DEFAULT_CHANNEL)
@@ -449,12 +449,12 @@ class App(tk.Tk):
                 self.open_update(auto_check=True)
         run_async(lambda: updater.check(ch), done, self)
 
-    # ---------- クラウドバックアップ ----------
+    # ---------- Cloud backup ----------
     def open_backup(self):
         BackupDialog(self)
 
     def schedule_backup(self):
-        """自動バックアップが有効なら、続けて保存されたときはまとめて2秒後に1回だけ実行"""
+        """If auto backup is enabled, run it once, 2 seconds after the last of a series of saves"""
         if not self.settings.get("backup_enabled") or not backup_ready(self.settings):
             return
         if self._backup_job:
@@ -477,7 +477,7 @@ class App(tk.Tk):
             try:
                 self.after(0, lambda: self._backup_finished(err, manual, on_done))
             except (tk.TclError, RuntimeError):
-                pass  # 終了済み
+                pass  # Already closed
         threading.Thread(target=work, daemon=True).start()
 
     def _backup_finished(self, err, manual, on_done):
@@ -496,7 +496,7 @@ class App(tk.Tk):
             on_done(err is None, err)
 
     def restore_backup(self, read, parent=None) -> bool:
-        """read: 項目の一覧を返す関数 (バックアップ1件ぶん)"""
+        """read: function returning the list of items (for one backup)"""
         try:
             raw = read()
         except (OSError, ValueError, KeyError, gd.GoogleError) as e:

@@ -1,4 +1,4 @@
-"""アップデートの確認・適用ダイアログ"""
+"""Update check and apply dialog"""
 import os
 import subprocess
 import sys
@@ -111,7 +111,7 @@ class UpdateDialog(Dialog):
 
 
 def restart(app):
-    """更新後のコードで起動し直す"""
+    """Restart with the updated code"""
     try:
         subprocess.Popen([sys.executable, str(PROJECT_ROOT / "main.py")], cwd=str(PROJECT_ROOT),
                          env={k: v for k, v in os.environ.items()})

@@ -1,4 +1,4 @@
-"""アプリ設定(config/settings.json)の読み書き"""
+"""Read/write app settings (config/settings.json)"""
 import json
 
 from .constants import CONFIG_DIR, LEGACY_SETTINGS_FILE, SETTINGS_FILE

@@ -1,4 +1,4 @@
-"""使用許諾契約の本文"""
+"""Text of the license agreement"""
 
 EULA_TEXT_JA = """\
 VST & Sample Manager 使用許諾契約書（仮）

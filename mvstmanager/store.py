@@ -1,4 +1,4 @@
-"""項目データの保存・読込・バックアップ・インポート/エクスポート"""
+"""Saving, loading, backing up, importing and exporting item data"""
 import csv
 import json
 import shutil
@@ -12,7 +12,7 @@ from .constants import (ACQUISITIONS, BACKUP_DIR, DATA_DIR, DATA_FILE, FIELDS, M
                         STATUSES, TYPE_ALIASES, TYPES)
 
 
-# 日本語表記で保存された旧データを英語の正本に直す項目
+# Fields whose legacy Japanese values are converted to the English canonical form
 CANON_FIELDS = {"type", "category", "genre", "acquisition", "status"}
 
 
@@ -54,7 +54,7 @@ class Store:
         return d
 
     def replace_items(self, raw: list[dict]):
-        """バックアップなどから、項目を丸ごと置き換える (保存は呼び出し側)"""
+        """Replace all items, e.g. from a backup (the caller saves)"""
         self.items = [self.normalize(i) for i in raw]
 
     def add(self, fields: dict):
@@ -62,7 +62,7 @@ class Store:
         self.items.append(fields)
 
     def add_many(self, rows: list[dict]) -> int:
-        """名前+メーカーが重複するものは除いて追加し、追加件数を返す"""
+        """Add items, skipping duplicates by name + vendor, and return the number added"""
         existing = {(i["name"].lower(), i["vendor"].lower(), i["bundle"].lower()) for i in self.items}
         added = 0
         for r in rows:
