@@ -66,6 +66,7 @@ class App(tk.Tk):
 
         self._build_ui()
         self.deiconify()
+        updater.cleanup_old_exe()
         self.after(100, self._eula_gate)
 
     def _build_ui(self):

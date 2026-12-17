@@ -1,11 +1,20 @@
 """Update feature (standard library only)
 
-The update source is a git branch on GitHub: release channel = release branch, beta channel = beta branch.
-An update is available if VERSION in mvstmanager/version.py on the branch is newer than the local one.
-The update downloads the branch zip and replaces only the app code (mvstmanager/ and main.py).
-Data (Documents/AudioCatalog) and config/ are left untouched.
+Running from source: the update source is a git branch on GitHub (release channel = release branch,
+beta channel = beta branch). An update is available if VERSION in mvstmanager/version.py on the branch is
+newer than the local one. The update downloads the branch zip and replaces only the app code
+(mvstmanager/ and main.py).
+
+Running as an executable (PyInstaller): the update source is GitHub Releases. The release channel only sees
+stable releases; the beta channel also sees pre-releases (newest wins). The release must carry an asset named
+mvstmanager.exe. The running exe is renamed aside, the new one takes its place, and the app restarts.
+
+Data (Documents/AudioCatalog) and config/ are left untouched either way.
 """
+import hashlib
 import io
+import json
+import os
 import re
 import shutil
 import sys
@@ -15,11 +24,15 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .constants import PROJECT_ROOT
+from .constants import FROZEN, PROJECT_ROOT
 from .version import CHANNELS, DEFAULT_CHANNEL, REPO, VERSION
 
 TIMEOUT = 15
 MAX_ZIP = 64 * 1024 * 1024
+MAX_EXE = 256 * 1024 * 1024
+EXE_ASSET = "mvstmanager.exe"
+ALLOWED_HOSTS = ("github.com", "githubusercontent.com")  # download hosts (incl. their subdomains)
+EXE_PATH = Path(sys.executable)
 APP_DIR = "mvstmanager"
 EXTRA_FILES = ("main.py", "pyproject.toml")
 
@@ -67,14 +80,118 @@ def remote_version(channel: str) -> str:
 
 
 def check(channel: str) -> tuple[str, bool]:
-    """(version on the branch, whether an update is available)"""
+    """(latest version, whether an update is available)"""
+    if FROZEN:
+        rel = latest_release(channel)
+        return rel["version"], parse_version(rel["version"]) > parse_version(VERSION)
     rv = remote_version(channel)
     return rv, parse_version(rv) > parse_version(VERSION)
 
 
 def can_self_update() -> bool:
-    """The code can be replaced only when running from source (not after freezing to an exe)"""
-    return not getattr(sys, "frozen", False) and (PROJECT_ROOT / APP_DIR).is_dir()
+    """From source: the code folder exists. As an exe: the exe's folder is writable (the file is swapped)."""
+    if FROZEN:
+        return os.access(EXE_PATH.parent, os.W_OK)
+    return (PROJECT_ROOT / APP_DIR).is_dir()
+
+
+# ---------- GitHub Releases (executable build) ----------
+def latest_release(channel: str) -> dict:
+    """Newest usable release for the channel: {version, tag, url, size, sha256}"""
+    data = json.loads(_get(f"https://api.github.com/repos/{REPO}/releases?per_page=30", 4 * 1024 * 1024))
+    best = None
+    for r in data:
+        if r.get("draft") or (channel != "beta" and r.get("prerelease")):
+            continue
+        asset = next((a for a in r.get("assets", []) if a.get("name") == EXE_ASSET), None)
+        if not asset:
+            continue
+        tag = r.get("tag_name", "")
+        try:
+            key = parse_version(tag)
+        except UpdateError:
+            continue
+        if best is None or key > best[0]:
+            digest = asset.get("digest") or ""
+            best = (key, {"version": tag.lstrip("vV"), "tag": tag, "url": asset.get("browser_download_url", ""),
+                          "size": asset.get("size", 0),
+                          "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else ""})
+    if best is None:
+        raise UpdateError("no release with " + EXE_ASSET)
+    return best[1]
+
+
+def _host_ok(url: str) -> bool:
+    m = re.match(r"^https://([^/:]+)(?::443)?/", url)
+    return bool(m) and any(m.group(1) == h or m.group(1).endswith("." + h) for h in ALLOWED_HOSTS)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _host_ok(newurl):
+            raise UpdateError("redirect to an untrusted host")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _download(url: str, dest: Path, limit: int) -> str:
+    """Download url to dest (https, GitHub hosts only). Returns the SHA-256 of what was written."""
+    if not _host_ok(url):
+        raise UpdateError("untrusted download URL")
+    opener = urllib.request.build_opener(_SafeRedirect)
+    req = urllib.request.Request(url, headers={"User-Agent": "mvstmanager-updater"})
+    h, n = hashlib.sha256(), 0
+    try:
+        with opener.open(req, timeout=TIMEOUT) as r, open(dest, "wb") as f:
+            while chunk := r.read(1024 * 256):
+                n += len(chunk)
+                if n > limit:
+                    raise UpdateError("download too large")
+                h.update(chunk)
+                f.write(chunk)
+    except urllib.error.HTTPError as e:
+        raise UpdateError(f"HTTP {e.code}") from e
+    except (urllib.error.URLError, OSError) as e:
+        raise UpdateError(str(e)) from e
+    return h.hexdigest()
+
+
+def cleanup_old_exe():
+    """Remove the previous exe left behind by an update (it could not be deleted while running)"""
+    if FROZEN:
+        try:
+            EXE_PATH.with_name(EXE_PATH.name + ".old").unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def apply_release_update(channel: str) -> str:
+    """Download the release exe, verify it, and swap it in. Returns the installed version."""
+    rel = latest_release(channel)
+    exe = EXE_PATH
+    new, old = exe.with_name(exe.name + ".new"), exe.with_name(exe.name + ".old")
+    try:
+        got = _download(rel["url"], new, MAX_EXE)
+        if rel["sha256"] and got != rel["sha256"]:
+            raise UpdateError("checksum mismatch")
+        if rel["size"] and new.stat().st_size != rel["size"]:
+            raise UpdateError("size mismatch")
+        with open(new, "rb") as f:
+            if f.read(2) != b"MZ":
+                raise UpdateError("downloaded file is not an executable")
+        old.unlink(missing_ok=True)
+        exe.rename(old)  # a running exe can be renamed but not overwritten
+        try:
+            new.rename(exe)
+        except OSError:
+            old.rename(exe)  # roll back
+            raise
+    except UpdateError:
+        new.unlink(missing_ok=True)
+        raise
+    except OSError as e:
+        new.unlink(missing_ok=True)
+        raise UpdateError(f"update failed, kept previous version: {e}") from e
+    return rel["version"]
 
 
 def _safe_target(root: Path, rel: str) -> Path | None:
@@ -87,9 +204,16 @@ def _safe_target(root: Path, rel: str) -> Path | None:
 
 
 def apply_update(channel: str, backup_dir: Path) -> str:
-    """Download the branch zip and replace the code; restore the previous code on failure. Returns the installed version."""
+    """Install the latest version for the channel and return it (source: branch zip; exe: GitHub release)"""
     if not can_self_update():
-        raise UpdateError("self-update is only available when running from source")
+        raise UpdateError("cannot update here (no write access)")
+    if FROZEN:
+        return apply_release_update(channel)
+    return _apply_source_update(channel, backup_dir)
+
+
+def _apply_source_update(channel: str, backup_dir: Path) -> str:
+    """Download the branch zip and replace the code; restore the previous code on failure. Returns the installed version."""
     url = f"https://github.com/{REPO}/archive/refs/heads/{branch_of(channel)}.zip"
     try:
         zf = zipfile.ZipFile(io.BytesIO(_get(url, MAX_ZIP)))

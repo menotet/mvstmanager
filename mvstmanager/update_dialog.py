@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import updater
-from .constants import CONFIG_DIR, PROJECT_ROOT
+from .constants import CONFIG_DIR, FROZEN, PROJECT_ROOT
 from .i18n import t
 from .settings import save_settings
 from .ui import Choice, Dialog
@@ -113,8 +113,13 @@ class UpdateDialog(Dialog):
 def restart(app):
     """Restart with the updated code"""
     try:
-        subprocess.Popen([sys.executable, str(PROJECT_ROOT / "main.py")], cwd=str(PROJECT_ROOT),
-                         env={k: v for k, v in os.environ.items()})
+        if FROZEN:
+            # A PyInstaller one-file exe passes its state through _PYI*/_MEIPASS2 variables; the new exe must start fresh
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEIPASS"))}
+            subprocess.Popen([sys.executable], cwd=str(updater.EXE_PATH.parent), env=env)
+        else:
+            subprocess.Popen([sys.executable, str(PROJECT_ROOT / "main.py")], cwd=str(PROJECT_ROOT),
+                             env={k: v for k, v in os.environ.items()})
     except OSError as e:
         messagebox.showerror(t("up.title"), t("up.restart_failed", e=str(e)), parent=app)
         return

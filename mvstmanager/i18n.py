@@ -69,9 +69,10 @@ _S = {
     "up.checking": ("確認しています...", "Checking..."),
     "up.latest": ("最新です (ブランチ上のバージョン: {v})", "You are up to date (version on branch: {v})"),
     "up.found": ("新しいバージョン {v} があります。", "A new version {v} is available."),
-    "up.found_manual": ("新しいバージョン {v} があります。この実行形式では自動更新できないため、"
-                        "新しいビルドを入手してください。",
-                        "A new version {v} is available. This build cannot update itself; please get the new build."),
+    "up.found_manual": ("新しいバージョン {v} があります。この場所のファイルには書き込めないため自動更新できません。"
+                        "書き込める場所へ移すか、新しいビルドを入手してください。",
+                        "A new version {v} is available, but this location is not writable so it cannot update itself. "
+                        "Move the app to a writable folder or get the new build."),
     "up.error": ("確認・更新に失敗しました: {e}", "Update check or install failed: {e}"),
     "up.confirm": ("バージョン {v} に更新します。アプリは自動で再起動します。データと設定は変更されません。よろしいですか?",
                    "Update to version {v}? The app will restart. Your data and settings are not changed."),
