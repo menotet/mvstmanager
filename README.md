@@ -1,63 +1,63 @@
 # mvstmanager
 
-A lightweight Windows app for keeping track of the VST plugins and sample packs you own:
-what you bought, where you bought it, and where to download it again.
+所有している VST プラグインやサンプルを管理する、Windows 向けの軽量アプリです。
+何を買ったか、どこで買ったか、どこから再ダウンロードできるかを記録します。
 
-It is a catalog, not an installer. It does not install plugins, activate licenses or download
-large files. Built with Python and tkinter only (no third-party dependencies).
+管理用のカタログであり、インストーラーではありません。プラグインのインストール、
+ライセンス認証、大きなファイルのダウンロードは行いません。
+Python と tkinter だけで作られており、外部ライブラリには依存しません。
 
-## Features
+## 主な機能
 
-- Catalog of instruments, effects and samples with vendor, site, bundle, category, music genre,
-  acquisition (purchased / limited-time free / free), status (owned / wishlist), purchase date,
-  URL and notes
-- Search, checkbox filters, sortable and resizable columns, selectable columns, detail panel
-- Bulk add from a management site (paste the page text) and bundle add
-- Scan the standard VST3 folders to show which products are installed, and register installed plugins
-- Import / export JSON and CSV
-- Cloud backup to your own Google Drive (app-private folder) or to a sync folder (OneDrive, Dropbox, ...)
-- Japanese / English UI, light / dark / system theme
-- Update check with a release channel and a beta channel
+- 音源・エフェクト・サンプルの一覧管理(メーカー、サイト、バンドル、カテゴリ、音楽ジャンル、
+  入手方法(購入 / 期間限定無料 / 無料)、状態(所有 / ほしい物)、購入日、URL、メモ)
+- 検索、チェックボックスによるフィルタ、並べ替え、列幅の変更、表示する列の選択、詳細パネル
+- 管理サイトのページ内容を貼り付けて製品を一括追加、バンドルでの追加
+- 標準の VST3 フォルダをスキャンして導入済みかを表示、導入済みのプラグインから登録
+- JSON / CSV のインポート・エクスポート
+- クラウドバックアップ: 自分の Google ドライブ(アプリ専用領域)または同期フォルダ(OneDrive、Dropbox など)
+- 日本語 / English の切り替え、ライト / ダーク / システムのテーマ
+- リリース版とベータ版のチャンネルを選べるアップデート機能
 
-## Requirements
+## 必要なもの
 
 - Windows
-- [uv](https://docs.astral.sh/uv/) (it provides Python 3.14 as needed)
+- [uv](https://docs.astral.sh/uv/)(必要な Python 3.14 も uv が用意します)
 
-## Run
+## 起動
 
 ```
 uv run main.py
 ```
 
-## Where data is stored
+## データの保存場所
 
-- Catalog: `Documents/AudioCatalog/items.json` (daily backups are kept next to it)
-- App settings: `config/` in the app folder (not tracked by git)
+- 一覧データ: `Documents/AudioCatalog/items.json`(同じ場所に日次バックアップも保存)
+- アプリの設定: アプリのフォルダ内の `config/`(git の管理対象外)
 
-Serial numbers and passwords are **not** encrypted. If you keep them, put them in the notes field
-at your own risk.
+シリアル番号やパスワードは暗号化されません。保存する場合はメモ欄に、自己責任で記録してください。
 
-## Cloud backup
+## クラウドバックアップ
 
-- **Sync folder**: choose a OneDrive / Dropbox / similar folder; no setup needed.
-- **Google Drive**: create an OAuth client of type "Desktop app" in Google Cloud Console, enable the
-  Google Drive API, copy `config/google_oauth.example.json` to `config/google_oauth.json` and fill in
-  the client ID and secret. The app only requests the `drive.appdata` scope, so it can see its own
-  hidden folder and nothing else in your Drive. Only a refresh token is stored locally.
+- **同期フォルダ**: OneDrive や Dropbox などのフォルダを選ぶだけで使えます。設定は不要です。
+- **Google ドライブ**: Google Cloud Console で種類「デスクトップ アプリ」の OAuth クライアントを作成し、
+  Google Drive API を有効にします。`config/google_oauth.example.json` を `config/google_oauth.json` に
+  コピーして、クライアント ID とシークレットを入力してください。
+  要求するスコープは `drive.appdata` だけなので、アプリ専用の隠し領域以外のファイルは見えません。
+  ローカルに保存するのは更新トークンだけです。
 
-## Updates
+## アップデート
 
-Settings > Check for updates. The release channel follows the `release` branch of this repository and
-the beta channel follows the `beta` branch. An update replaces only the app code; your data and
-`config/` are never touched. Running from a frozen executable cannot self-update.
+「設定」メニューの「アップデートの確認...」から行います。リリース版はこのリポジトリの `release` ブランチ、
+ベータ版は `beta` ブランチを参照します。更新されるのはアプリのコードだけで、データと `config/` には触れません。
+exe 化したビルドは自分自身を更新できません。
 
-## Branches
+## ブランチ
 
-- `develop`: work in progress
-- `beta`: beta builds
-- `release`: stable builds
+- `develop`: 開発用
+- `beta`: ベータ版
+- `release`: 安定版
 
-## License
+## ライセンス
 
-[MIT](LICENSE). The in-app license agreement shown on first launch is a separate, provisional text.
+[MIT](LICENSE)。初回起動時に表示されるアプリ内の使用許諾は別のもので、現在は暫定版です。
