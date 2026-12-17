@@ -84,6 +84,8 @@ _S = {
                  "OneDrive・Dropbox などの同期フォルダを指定してください。",
                  "Save a copy of your data (items.json) to the cloud. Sign in with your Google account, "
                  "or choose a sync folder such as OneDrive or Dropbox."),
+    "bk.google_soon": ("Google アカウントでのバックアップは現在利用できません(準備中)。同期フォルダをご利用ください。",
+                       "Backup with a Google account is not available yet. Please use a sync folder."),
     "bk.method": ("方式:", "Method:"), "bk.google": ("Google アカウント", "Google account"),
     "bk.folder_mode": ("同期フォルダ", "Sync folder"),
     "bk.login": ("Google でログイン", "Sign in with Google"), "bk.logout": ("ログアウト", "Sign out"),

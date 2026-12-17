@@ -20,7 +20,13 @@ KEEP_DATED = 14  # Number of dated backups to keep
 LATEST = "items_latest.json"
 
 
+# Google Drive backup is implemented but switched off (shown grayed out) until it is verified with a real client
+GOOGLE_ENABLED = False
+
+
 def mode(settings: dict) -> str:
+    if not GOOGLE_ENABLED:
+        return "folder"
     return settings.get("backup_mode", "google")
 
 
